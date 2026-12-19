@@ -9,7 +9,7 @@ import type { AnaDayTone } from '@/lib/boss-day-digest'
 import type { BossTone } from '@/components/boss/ui'
 import { cn } from '@/lib/utils'
 
-export const OZET_CACHE_KEY = (day: string) => `page:ana:v7:${day}`
+export const OZET_CACHE_KEY = (day: string) => `page:ana:v8:${day}`
 
 export function toneOf(t: AnaDayTone | undefined): BossTone {
   return t === 'good' ? 'good' : t === 'warn' ? 'warn' : t === 'bad' ? 'bad' : 'neutral'

@@ -96,7 +96,10 @@ export type AnaDayDigest = {
   topProducts: AnaShareRow[]
   expenses: AnaShareRow[]
   expenseTotalLabel: string
+  /** Satışı yapanlar; tutarların toplamı günün kapanan satışıdır. */
   sellers: AnaSellerRow[]
+  /** Aynı satışların parasını alanlar; `sellers` ile toplanmaz ve aynı listede gösterilmez. */
+  collectors: AnaSellerRow[]
 }
 
 function num(v: unknown): number {
@@ -197,6 +200,7 @@ export function emptyAnaDayDigest(dayLabel = 'Bugün', isToday = true): AnaDayDi
     expenses: [],
     expenseTotalLabel: zero,
     sellers: [],
+    collectors: [],
   }
 }
 
@@ -340,36 +344,29 @@ export function buildAnaDayDigest(
 
   const platformNames = new Set(asList(ds.orderPlatforms).map((r) => text(r.label).toLocaleLowerCase('tr')).filter(Boolean))
   const isPlatformName = (name: string) => platformNames.has(name.toLocaleLowerCase('tr'))
-  const seenPlatforms = new Set<string>()
-  const sellers: AnaSellerRow[] = [
-    ...asList(ds.waiterSales).map((r, i) => ({
-      key: `w-${i}`,
-      name: text(r.label ?? r.name),
-      role: 'Garson' as AnaSellerRow['role'],
-      amount: num(r.amount),
-      sub: num(r.orderCount) > 0 ? `${Math.round(num(r.orderCount))} adisyon` : null,
-    })),
-    ...asList(ds.cashierSales).map((r, i) => ({
-      key: `c-${i}`,
-      name: text(r.label ?? r.name),
-      role: 'Kasiyer' as AnaSellerRow['role'],
-      amount: num(r.amount),
-      sub: 'tahsilat',
-    })),
-  ]
-    .filter((r) => r.name && r.amount > 0.0005)
-    .map((r) => (isPlatformName(r.name) ? { ...r, role: 'Platform' as AnaSellerRow['role'], sub: r.role === 'Garson' ? r.sub : null } : r))
-    // Platform satışı hem garson hem kasiyer listesinde aynı adla gelir — bir kez gösterilir.
-    .filter((r) => {
-      if (r.role !== 'Platform') return true
-      const key = r.name.toLocaleLowerCase('tr')
-      if (seenPlatforms.has(key)) return false
-      seenPlatforms.add(key)
-      return true
-    })
-    .sort((a, b) => b.amount - a.amount)
-    .slice(0, 4)
-    .map((r) => ({ key: r.key, name: r.name, role: r.role, amountLabel: bossMoneyLabel(r.amount), sub: r.sub }))
+  const staffRows = (list: unknown, prefix: string, role: 'Garson' | 'Kasiyer'): AnaSellerRow[] =>
+    asList(list)
+      .map((r, i) => {
+        const orders = Math.round(num(r.orderCount))
+        return {
+          key: `${prefix}-${i}`,
+          name: text(r.label ?? r.name),
+          amount: num(r.amount),
+          sub: orders > 0 ? `${orders} adisyon` : null,
+        }
+      })
+      .filter((r) => r.name && r.amount > 0.0005)
+      .sort((x, y) => y.amount - x.amount)
+      .map((r) => ({
+        key: r.key,
+        name: r.name,
+        role: isPlatformName(r.name) ? 'Platform' : role,
+        amountLabel: bossMoneyLabel(r.amount),
+        sub: r.sub,
+      }))
+  // Sunucu aynı hesabı bir kez satışı yapana, bir kez parayı alana yazar. Tek listede satış iki katı görünür.
+  const sellers = staffRows(ds.waiterSales, 'w', 'Garson')
+  const collectors = staffRows(ds.cashierSales, 'c', 'Kasiyer')
 
   /* Mini istatistikler */
   const stats: AnaDayStat[] = [
@@ -471,5 +468,6 @@ export function buildAnaDayDigest(
     expenses: expenseRows,
     expenseTotalLabel: bossMoneyLabel(expenses),
     sellers,
+    collectors,
   }
 }

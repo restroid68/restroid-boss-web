@@ -294,6 +294,19 @@ function Detail() {
           ) : (
             <Empty text="Bu gün için personel satışı yok." />
           )}
+          {d.collectors.length > 0 ? (
+            <section>
+              <SectionTitle>Tahsilatı yapanlar</SectionTitle>
+              <ListGroup className="mx-4">
+                {d.collectors.map((s) => (
+                  <ListRow key={s.key} title={s.name} subtitle={s.role} value={s.amountLabel} />
+                ))}
+              </ListGroup>
+              <p className="px-5 pt-2 text-[0.76rem] leading-relaxed text-muted-foreground">
+                Yukarıdaki satışların parasını kasada kimin aldığını gösterir; satışa ayrıca eklenmez.
+              </p>
+            </section>
+          ) : null}
           <ReportLink area="orders" report="personnel" label="Personel raporu" />
         </>
       ) : (

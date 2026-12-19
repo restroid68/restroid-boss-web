@@ -262,7 +262,7 @@ export default function BossOzetPage() {
               </Link>
             }
           >
-            Personel
+            Personel satışları
           </SectionTitle>
           <ListGroup className="mx-4">
             {d.sellers.slice(0, 3).map((s, i) => (

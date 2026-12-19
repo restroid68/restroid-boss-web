@@ -743,7 +743,8 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
     const sellerNames: string[] = []
     let topName: string | null = null
     let topAmt = 0
-    for (const raw of [...waiterRaw, ...cashierRaw]) {
+    // Garson = satış, kasiyer = aynı satışın tahsilatı. Satış varken tahsilat sıralamaya girmez.
+    for (const raw of waiterRaw.length ? waiterRaw : cashierRaw) {
       const row = asMap(raw)
       if (!row) continue
       // Panel satırları adı `label` alanında gönderir.
