@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } fro
 import { Lock } from 'lucide-react'
 import { BossMSkeletonPage } from '@/components/boss/BossMSkeleton'
 import { bossFetch } from '@/lib/boss-api'
-import { onNativeSession, readNativeSession } from '@/lib/boss-bridge'
+import { hasNativeBossBridge, onNativeSession, postToNative, readNativeSession } from '@/lib/boss-bridge'
 import { peekBossCache, setBossCache, BOSS_TTL } from '@/lib/boss-page-cache'
 import { useNativeIos } from '@/hooks/use-native-ios'
 
@@ -110,7 +110,18 @@ export default function BossLicenseGate({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
+/** Kilit ekranı. Sekmeler burada işe yaramaz (gizlenir); hesaptan çıkış her zaman mümkündür. */
 function GateMessage({ title, body, onRetry }: { title: string; body: string; onRetry: () => void }) {
+  const native = hasNativeBossBridge()
+  const session = readNativeSession()
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.gate = 'locked'
+    return () => {
+      delete document.documentElement.dataset.gate
+    }
+  }, [])
+
   return (
     <div className="relative z-10 mx-auto flex min-h-0 max-w-md flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
       <span className="flex h-16 w-16 items-center justify-center rounded-full bg-warning/12 text-warning">
@@ -118,13 +129,34 @@ function GateMessage({ title, body, onRetry }: { title: string; body: string; on
       </span>
       <h1 className="text-xl font-bold tracking-tight text-foreground">{title}</h1>
       <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+      {session?.restaurantName ? (
+        <p className="text-sm font-semibold text-foreground">{session.restaurantName}</p>
+      ) : null}
       <button
         type="button"
-        className="mt-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground active:opacity-80"
+        className="mt-2 h-12 w-full max-w-[17rem] rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground active:opacity-80"
         onClick={onRetry}
       >
         Tekrar dene
       </button>
+      {native && session?.canSwitchRestaurant ? (
+        <button
+          type="button"
+          className="h-12 w-full max-w-[17rem] rounded-full bg-surface-2 px-6 text-sm font-semibold text-foreground active:bg-surface-3"
+          onClick={() => postToNative({ type: 'switchRestaurant' })}
+        >
+          İşletme değiştir
+        </button>
+      ) : null}
+      {native ? (
+        <button
+          type="button"
+          className="h-12 w-full max-w-[17rem] rounded-full bg-surface-2 px-6 text-sm font-semibold text-foreground active:bg-surface-3"
+          onClick={() => postToNative({ type: 'logout' })}
+        >
+          Çıkış yap, başka hesapla gir
+        </button>
+      ) : null}
     </div>
   )
 }

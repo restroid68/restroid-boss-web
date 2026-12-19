@@ -172,6 +172,7 @@ html[data-keyboard='1'] {
 }
 html[data-chrome='native'] .boss-tabbar,
 html[data-keyboard='1'] .boss-tabbar,
+html[data-gate='locked'] .boss-tabbar,
 html[data-chrome='native'] .boss-web-only {
   display: none !important;
 }
