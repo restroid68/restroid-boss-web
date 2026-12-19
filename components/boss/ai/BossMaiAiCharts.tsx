@@ -42,30 +42,30 @@ export function AiBarCompareChart({
   const bH = Math.max(8, Math.round((bVal / peak) * 96))
 
   return (
-    <div className="rounded-xl border border-border bg-surface-3 overflow-hidden">
-      <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
+    <div className="overflow-hidden rounded-2xl bg-card">
+      <p className="px-3 py-2 boss-eyebrow border-b border-border/70">
         {title || 'Karşılaştırma'}
       </p>
       <div className="flex items-end justify-center gap-8 px-4 pt-4 pb-2 h-[132px]">
         <div className="flex flex-col items-center gap-1.5 min-w-[64px]">
-          <span className="text-[10px] font-semibold tabular-nums text-foreground">{money(aVal)}</span>
+          <span className="text-[0.72rem] font-semibold tabular-nums text-foreground">{money(aVal)}</span>
           <div
-            className="w-12 rounded-t-md bg-muted-foreground/35"
+            className="w-12 rounded-t-md bg-surface-3"
             style={{ height: aH }}
             title={seriesALabel || a?.label}
           />
-          <span className="text-[10px] text-muted-foreground text-center max-w-[72px] truncate">
+          <span className="text-[0.72rem] text-muted-foreground text-center max-w-[72px] truncate">
             {seriesALabel || a?.label || 'A'}
           </span>
         </div>
         <div className="flex flex-col items-center gap-1.5 min-w-[64px]">
-          <span className="text-[10px] font-semibold tabular-nums text-foreground">{money(bVal)}</span>
+          <span className="text-[0.72rem] font-semibold tabular-nums text-foreground">{money(bVal)}</span>
           <div
             className="w-12 rounded-t-md bg-primary/80"
             style={{ height: bH }}
             title={seriesBLabel || b?.label}
           />
-          <span className="text-[10px] text-muted-foreground text-center max-w-[72px] truncate">
+          <span className="text-[0.72rem] text-muted-foreground text-center max-w-[72px] truncate">
             {seriesBLabel || b?.label || 'B'}
           </span>
         </div>
@@ -78,8 +78,8 @@ export function AiBarSeriesChart({ title, series }: { title?: string; series: Po
   const pts = series.slice(0, 14)
   const peak = maxOf(pts)
   return (
-    <div className="rounded-xl border border-border bg-surface-3 overflow-hidden">
-      <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
+    <div className="overflow-hidden rounded-2xl bg-card">
+      <p className="px-3 py-2 boss-eyebrow border-b border-border/70">
         {title || 'Grafik'}
       </p>
       <div className="flex items-end gap-1 px-3 pt-3 pb-2 h-[120px] overflow-x-auto">
@@ -92,7 +92,7 @@ export function AiBarSeriesChart({ title, series }: { title?: string; series: Po
                 style={{ height: h }}
                 title={`${p.label}: ${money(Number(p.value))}`}
               />
-              <span className="text-[8px] text-muted-foreground truncate max-w-[28px]">{p.label}</span>
+              <span className="text-[0.6rem] text-muted-foreground truncate max-w-[28px]">{p.label}</span>
             </div>
           )
         })}
@@ -122,8 +122,8 @@ export function AiLineSeriesChart({ title, series }: { title?: string; series: P
       : ''
 
   return (
-    <div className="rounded-xl border border-border bg-surface-3 overflow-hidden">
-      <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
+    <div className="overflow-hidden rounded-2xl bg-card">
+      <p className="px-3 py-2 boss-eyebrow border-b border-border/70">
         {title || 'Trend'}
       </p>
       <div className="px-2 pt-2 pb-1">
@@ -145,8 +145,8 @@ export function AiLineSeriesChart({ title, series }: { title?: string; series: P
           </g>
         </svg>
         <div className="flex justify-between px-1 pb-2">
-          <span className="text-[9px] text-muted-foreground truncate">{pts[0]?.label}</span>
-          <span className="text-[9px] text-muted-foreground truncate">{pts[pts.length - 1]?.label}</span>
+          <span className="text-[0.64rem] text-muted-foreground truncate">{pts[0]?.label}</span>
+          <span className="text-[0.64rem] text-muted-foreground truncate">{pts[pts.length - 1]?.label}</span>
         </div>
       </div>
     </div>
@@ -157,8 +157,8 @@ export function AiRowsChart({ title, series }: { title?: string; series: Point[]
   const pts = series.slice(0, 12)
   const peak = maxOf(pts)
   return (
-    <div className="rounded-xl border border-border bg-surface-3 overflow-hidden">
-      <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
+    <div className="overflow-hidden rounded-2xl bg-card">
+      <p className="px-3 py-2 boss-eyebrow border-b border-border/70">
         {title || 'Kırılım'}
       </p>
       <div className="px-3 py-2 space-y-1.5">
@@ -167,12 +167,12 @@ export function AiRowsChart({ title, series }: { title?: string; series: Point[]
           return (
             <div key={`${p.label}-${i}`} className="space-y-0.5">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[11px] text-foreground truncate min-w-0">{p.label}</span>
-                <span className="text-[11px] font-semibold tabular-nums text-foreground shrink-0">
+                <span className="text-[0.78rem] text-foreground truncate min-w-0">{p.label}</span>
+                <span className="text-[0.78rem] font-semibold tabular-nums text-foreground shrink-0">
                   {money(Number(p.value))}
                 </span>
               </div>
-              <div className="h-1.5 rounded-full bg-muted-foreground/15 overflow-hidden">
+              <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden">
                 <div className="h-full rounded-full bg-primary/70" style={{ width: `${pct}%` }} />
               </div>
             </div>

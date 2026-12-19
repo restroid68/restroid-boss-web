@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RefreshCw, Wallet } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
+import { Bone, Card, IconButton, ListGroup, ListRow, SectionTitle } from '@/components/boss/ui'
 import { bossFetch } from '@/lib/boss-api'
 import { useNativeIos } from '@/hooks/use-native-ios'
 import { cn } from '@/lib/utils'
@@ -70,87 +71,72 @@ export default function BossMaiTokenlarPage() {
   const loads = (data?.recentOrders ?? []).filter((o) => o.status === 'fulfilled' || o.status === 'paid')
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent">
+    <main className="flex flex-col">
       <BossMPageHeader
-        title="AI Token"
+        title="Token bakiyesi"
         showBack
-        trailing={
-          <button
-            type="button"
-            onClick={() => void load(true)}
-            className="flex items-center justify-center h-11 w-11 rounded-xl text-primary active:bg-primary/10 transition-colors"
-            aria-label="Yenile"
-          >
-            <RefreshCw size={16} strokeWidth={1.8} />
-          </button>
-        }
+        trailing={<IconButton icon={RefreshCw} label="Yenile" onClick={() => void load(true)} />}
       />
 
-      <div className="flex-1 overflow-y-auto overscroll-none px-4 boss-nested-scroll">
+      <div className="flex flex-col gap-4 px-4 pt-2">
         {loading ? (
-          <div className="flex flex-col gap-3 animate-pulse">
-            {[...Array(2)].map((_, i) => (
-              <div key={i} className="h-28 bg-surface-2 rounded-2xl" />
-            ))}
-          </div>
+          <>
+            <Bone className="h-36 rounded-2xl" />
+            <Bone className="h-28 rounded-2xl" />
+          </>
         ) : (
           <>
             {error ? (
-              <p className="mb-3 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
+              <p className="rounded-xl bg-danger/10 px-3.5 py-2.5 text-[0.82rem] text-danger" role="alert">
                 {error}
               </p>
             ) : null}
 
-            {/* Bakiye kartı */}
-            <div className="bg-card border border-border rounded-2xl px-4 py-4 mb-4">
-              <div className="flex items-center gap-3">
-                <div
+            <Card>
+              <div className="flex items-center gap-2 text-[0.8rem] text-muted-foreground">
+                <span
                   className={cn(
-                    'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
-                    depleted ? 'bg-destructive/10' : 'bg-primary/10',
+                    'flex h-8 w-8 items-center justify-center rounded-[0.65rem]',
+                    depleted ? 'bg-danger/10 text-danger' : 'bg-primary/10 text-primary',
                   )}
                 >
-                  <Wallet size={18} className={depleted ? 'text-destructive' : 'text-primary'} strokeWidth={1.6} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs text-muted-foreground">Token bakiyesi</p>
-                  <p
-                    className={cn(
-                      'text-2xl font-semibold tabular-nums',
-                      depleted ? 'text-destructive' : 'text-foreground',
-                    )}
-                  >
-                    {data ? formatTokens(data.balanceTokens) : '—'}{' '}
-                    <span className="text-xs font-medium text-muted-foreground">token</span>
-                  </p>
-                </div>
+                  <Wallet size={17} strokeWidth={2} />
+                </span>
+                Kalan token
               </div>
-              <p className="mt-3 pt-3 border-t border-border text-[11px] text-muted-foreground leading-relaxed">
+              <p
+                className={cn(
+                  'mt-3 text-[2.1rem] font-bold leading-none tracking-tight tabular-nums',
+                  depleted ? 'text-danger' : 'text-foreground',
+                )}
+              >
+                {data ? formatTokens(data.balanceTokens) : '—'}
+              </p>
+              <p className="mt-3 border-t border-border/70 pt-3 text-[0.8rem] leading-relaxed text-muted-foreground">
                 {depleted ? 'Token bakiyeniz tükendi. ' : ''}
                 Cihaz sesi token harcamaz.
                 {ios ? '' : ' Token yükleme işletme panelinden yapılır.'}
               </p>
-            </div>
+            </Card>
 
-            {/* Geçmiş */}
-            <p className="text-sm font-semibold text-foreground mb-2">Yükleme geçmişi</p>
-            {loads.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Henüz token yüklemesi yok.</p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {loads.map((o) => (
-                  <div
-                    key={o.id}
-                    className="bg-card border border-border rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
-                  >
-                    <p className="text-sm font-medium text-foreground tabular-nums">
-                      {o.tokenAmount != null ? `${formatTokens(o.tokenAmount)} token` : '—'}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground shrink-0">{formatDate(o.paidAt ?? o.createdAt)}</p>
-                  </div>
-                ))}
-              </div>
-            )}
+            <div>
+              <SectionTitle className="px-1">Yükleme geçmişi</SectionTitle>
+              {loads.length === 0 ? (
+                <Card>
+                  <p className="text-[0.86rem] text-muted-foreground">Henüz token yüklemesi yok.</p>
+                </Card>
+              ) : (
+                <ListGroup>
+                  {loads.map((o) => (
+                    <ListRow
+                      key={o.id}
+                      title={o.tokenAmount != null ? `${formatTokens(o.tokenAmount)} token` : '—'}
+                      subtitle={formatDate(o.paidAt ?? o.createdAt)}
+                    />
+                  ))}
+                </ListGroup>
+              )}
+            </div>
           </>
         )}
       </div>

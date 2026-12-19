@@ -79,16 +79,16 @@ export function BossMDayPicker({ className }: { className?: string }) {
         onClick={openSheet}
         aria-label={`Gün: ${longLabel}${isToday ? ' (bugün)' : ''}`}
         className={cn(
-          'flex h-9 !min-h-9 !min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-left active:bg-surface-2',
+          'boss-press flex h-10 !min-h-10 !min-w-0 max-w-full items-center gap-2 rounded-full bg-card px-3.5 text-left shadow-[var(--boss-shadow-card)] active:bg-surface-2',
           className,
         )}
       >
-        <CalendarDays size={14} className="shrink-0 text-primary" />
-        <span className="min-w-0 truncate text-xs font-semibold capitalize text-foreground">
+        <CalendarDays size={16} className="shrink-0 text-primary" />
+        <span className="min-w-0 truncate text-[0.86rem] font-semibold capitalize text-foreground">
           {chipLabel}
         </span>
         {!isToday ? (
-          <span className="hidden truncate text-[10px] text-muted-foreground sm:inline">
+          <span className="hidden truncate text-[0.72rem] text-muted-foreground sm:inline">
             {longLabel}
           </span>
         ) : null}
@@ -97,14 +97,14 @@ export function BossMDayPicker({ className }: { className?: string }) {
       <BossMBottomSheet
         open={open}
         title="Gün seç"
-        subtitle={isToday ? 'Aktif gün' : longLabel}
+        subtitle={isToday ? 'Bugün seçili' : longLabel}
         onClose={() => setOpen(false)}
         footer={
           !isToday ? (
             <button
               type="button"
               onClick={goToday}
-              className="flex h-11 w-full items-center justify-center rounded-xl border border-border bg-card text-sm font-semibold text-foreground active:bg-surface-2"
+              className="flex h-[3.1rem] w-full items-center justify-center rounded-2xl bg-primary text-[0.95rem] font-semibold text-primary-foreground active:opacity-85"
             >
               Bugüne dön
             </button>
@@ -117,11 +117,11 @@ export function BossMDayPicker({ className }: { className?: string }) {
             aria-label="Önceki ay"
             disabled={!canPrev}
             onClick={() => shiftMonth(-1)}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground active:bg-surface-2 disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-primary active:bg-surface-2 disabled:opacity-30"
           >
-            <ChevronLeft size={20} />
+            <ChevronLeft size={22} />
           </button>
-          <p className="text-sm font-semibold capitalize text-foreground">
+          <p className="text-[0.98rem] font-semibold capitalize text-foreground">
             {formatBossMonthTitle(viewYear, viewMonth)}
           </p>
           <button
@@ -129,9 +129,9 @@ export function BossMDayPicker({ className }: { className?: string }) {
             aria-label="Sonraki ay"
             disabled={!canNext}
             onClick={() => shiftMonth(1)}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground active:bg-surface-2 disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-primary active:bg-surface-2 disabled:opacity-30"
           >
-            <ChevronRight size={20} />
+            <ChevronRight size={22} />
           </button>
         </div>
 
@@ -139,7 +139,7 @@ export function BossMDayPicker({ className }: { className?: string }) {
           {BOSS_WEEKDAYS.map((w) => (
             <span
               key={w}
-              className="py-1 text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+              className="py-1 text-center text-[0.68rem] font-semibold text-muted-foreground"
             >
               {w}
             </span>
@@ -148,7 +148,7 @@ export function BossMDayPicker({ className }: { className?: string }) {
         <div className="grid grid-cols-7 gap-1">
           {grid.map((d, i) => {
             if (d == null) {
-              return <span key={`e-${i}`} className="h-10 !min-h-10 !min-w-0" />
+              return <span key={`e-${i}`} className="h-11 !min-h-11 !min-w-0" />
             }
             const cell = ymdFromParts(viewYear, viewMonth, d)
             const dim = daysInMonth(viewYear, viewMonth)
@@ -163,11 +163,11 @@ export function BossMDayPicker({ className }: { className?: string }) {
                 disabled={disabled}
                 onClick={() => pickDay(d)}
                 className={cn(
-                  'flex h-10 !min-h-10 !min-w-0 w-full items-center justify-center rounded-xl text-sm font-semibold tabular-nums',
+                  'flex h-11 !min-h-11 !min-w-0 w-full items-center justify-center rounded-full text-[0.95rem] font-medium tabular-nums',
                   selectedDay
-                    ? 'bg-primary text-primary-foreground'
+                    ? 'bg-primary font-semibold text-primary-foreground'
                     : isTodayCell
-                      ? 'border border-primary/40 text-primary'
+                      ? 'font-bold text-primary'
                       : 'text-foreground active:bg-surface-2',
                   disabled && 'opacity-30',
                 )}

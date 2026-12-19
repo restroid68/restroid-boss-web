@@ -82,15 +82,15 @@ export default function BossMRaporGoruntulePage() {
 
 function ViewerSkeleton() {
   return (
-    <main className="flex animate-pulse flex-col gap-3 px-4 pb-8 pt-4">
-      <div className="h-10 rounded-full bg-surface-2" />
-      <div className="grid grid-cols-2 gap-2">
-        <div className="col-span-2 h-20 rounded-2xl bg-surface-2" />
-        <div className="h-16 rounded-2xl bg-surface-2" />
-        <div className="h-16 rounded-2xl bg-surface-2" />
+    <main className="flex flex-col gap-3 px-4 pb-8 pt-4">
+      <div className="boss-skeleton h-10 rounded-full" />
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="boss-skeleton col-span-2 h-24 rounded-2xl" />
+        <div className="boss-skeleton h-20 rounded-2xl" />
+        <div className="boss-skeleton h-20 rounded-2xl" />
       </div>
       {[...Array(6)].map((_, i) => (
-        <div key={i} className="h-14 rounded-2xl bg-surface-2" />
+        <div key={i} className="boss-skeleton h-14 rounded-2xl" />
       ))}
     </main>
   )
@@ -280,12 +280,12 @@ function ReportViewer() {
   const rowProps = { columns, primary, metric, metricMax, prevByPrimary, comparing: Boolean(prevResult) }
 
   return (
-    <main className="flex flex-col gap-3 pb-10">
+    <main className="flex flex-col gap-3 pb-8">
       <BossMPageHeader
         title={title}
         showBack
         trailing={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               aria-label="Yenile"
@@ -293,9 +293,9 @@ function ReportViewer() {
                 bossHaptic('light')
                 void reload()
               }}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground active:bg-surface-2"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ink-soft active:bg-surface-2"
             >
-              <RefreshCw size={17} className={loading ? 'animate-spin' : undefined} />
+              <RefreshCw size={19} className={loading ? 'animate-spin' : undefined} />
             </button>
             <button
               type="button"
@@ -306,13 +306,11 @@ function ReportViewer() {
                 setFavorite(toggleReportFavorite(reportId).includes(reportId))
               }}
               className={cn(
-                'flex h-11 w-11 items-center justify-center rounded-xl border',
-                favorite
-                  ? 'border-warning/50 bg-warning/15 text-warning'
-                  : 'border-border bg-card text-muted-foreground active:bg-surface-2',
+                'flex h-11 w-11 items-center justify-center rounded-full active:bg-surface-2',
+                favorite ? 'text-warning' : 'text-ink-soft',
               )}
             >
-              <Star size={18} fill={favorite ? 'currentColor' : 'none'} />
+              <Star size={20} fill={favorite ? 'currentColor' : 'none'} />
             </button>
           </div>
         }
@@ -321,17 +319,17 @@ function ReportViewer() {
       {usesDateRange ? (
         <div className="flex flex-col gap-1.5">
           <BossMRangeBar value={range} onChange={changeRange} />
-          <p className="px-4 text-[11px] text-muted-foreground">
+          <p className="px-5 text-[0.76rem] text-muted-foreground">
             {formatBossRange(range)}
-            {prevResult ? ` · kıyas: ${formatBossRange(prevRange)}` : ''}
+            {prevResult ? ` · önceki dönem: ${formatBossRange(prevRange)}` : ''}
           </p>
         </div>
       ) : (
-        <p className="px-4 text-[11px] text-muted-foreground">Anlık durum raporu — tarih aralığı yok.</p>
+        <p className="px-5 text-[0.76rem] text-muted-foreground">Şu anki durumu gösterir, tarih seçimi yoktur.</p>
       )}
 
       {hasList || activeFilterCount > 0 ? (
-        <div className="sticky top-0 z-20 flex flex-col gap-2 bg-[#05070D]/85 py-2 backdrop-blur-md">
+        <div className="sticky top-0 z-20 flex flex-col gap-2 bg-background/90 py-2 backdrop-blur-xl">
           <SearchField
             value={query}
             onChange={(v) => {
@@ -341,7 +339,7 @@ function ReportViewer() {
             placeholder={primary ? `${primary.label} ara…` : 'Raporda ara…'}
             className="mx-4"
           />
-          <div className="flex items-center gap-2 overflow-x-auto px-4">
+          <div className="flex items-center gap-2 overflow-x-auto px-4 pb-1">
             {selectFilters.map((f) => {
               const value = filters[f.key] ?? ''
               const options = result?.filterOptions[f.key] ?? []
@@ -389,13 +387,13 @@ function ReportViewer() {
                   setCompare((v) => !v)
                 }}
                 className={cn(
-                  'flex h-9 !min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold',
+                  'flex h-10 !min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[0.82rem] font-semibold',
                   compare
-                    ? 'border-primary/50 bg-primary/15 text-primary'
-                    : 'border-border bg-card text-foreground',
+                    ? 'bg-primary/10 text-primary'
+                    : 'bg-card text-ink-soft shadow-[var(--boss-shadow-card)]',
                 )}
               >
-                <GitCompareArrows size={13} className={prevLoading && compare ? 'animate-pulse' : undefined} />
+                <GitCompareArrows size={15} className={prevLoading && compare ? 'animate-pulse' : undefined} />
                 Önceki dönemle kıyasla
               </button>
             ) : null}
@@ -404,16 +402,18 @@ function ReportViewer() {
       ) : null}
 
       {error ? (
-        <div className="mx-4 flex items-start gap-3 rounded-2xl border border-danger/35 bg-danger/10 px-4 py-3.5">
-          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" />
+        <div className="mx-4 flex items-center gap-3 rounded-2xl bg-card p-4">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.7rem] bg-danger/10 text-danger">
+            <AlertTriangle size={18} />
+          </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground">Rapor yüklenemedi</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{error}</p>
+            <p className="text-[0.92rem] font-semibold text-foreground">Rapor yüklenemedi</p>
+            <p className="mt-0.5 text-[0.76rem] leading-relaxed text-muted-foreground">{error}</p>
           </div>
           <button
             type="button"
             onClick={() => void reload()}
-            className="h-10 !min-h-10 shrink-0 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground"
+            className="h-10 !min-h-10 shrink-0 rounded-full bg-primary/10 px-4 text-[0.82rem] font-semibold text-primary active:bg-primary/20"
           >
             Tekrar dene
           </button>
@@ -421,10 +421,10 @@ function ReportViewer() {
       ) : null}
 
       {loading && !result ? (
-        <div className="flex animate-pulse flex-col gap-2 px-4">
-          <div className="h-20 rounded-2xl bg-surface-2" />
+        <div className="flex flex-col gap-2.5 px-4">
+          <div className="boss-skeleton h-24 rounded-2xl" />
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-14 rounded-2xl bg-surface-2" />
+            <div key={i} className="boss-skeleton h-14 rounded-2xl" />
           ))}
         </div>
       ) : result ? (
@@ -450,16 +450,16 @@ function ReportViewer() {
               />
             ) : (
               <>
-                <div className="flex items-baseline justify-between gap-3 px-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <div className="flex items-baseline justify-between gap-3 px-5 pt-1">
+                  <p className="boss-eyebrow">
                     {groups ? `${groups.length} grup · ` : ''}
                     {rows.length} kayıt
                     {result.totalRowCount > allRows.length ? ` (ilk ${allRows.length})` : ''}
                   </p>
                   {metric && totals[metric.key] ? (
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[0.76rem] text-muted-foreground">
                       {searching ? 'Bulunan toplam' : 'Toplam'}{' '}
-                      <span className="text-sm font-bold tabular-nums text-foreground">
+                      <span className="text-[0.95rem] font-bold tabular-nums text-foreground">
                         {totals[metric.key]}
                       </span>
                     </p>
@@ -467,12 +467,12 @@ function ReportViewer() {
                 </div>
 
                 {groups ? (
-                  <div className="flex flex-col gap-2 px-4">
+                  <div className="flex flex-col gap-2.5 px-4">
                     {groups.map((g) => {
                       const open = groupsOpenByDefault !== toggledGroups.has(g.name)
                       const share = groupTotal > 0 ? (g.value / groupTotal) * 100 : 0
                       return (
-                        <div key={g.name} className="overflow-hidden rounded-2xl border border-border bg-card">
+                        <div key={g.name} className="overflow-hidden rounded-2xl bg-card">
                           <button
                             type="button"
                             aria-expanded={open}
@@ -485,7 +485,7 @@ function ReportViewer() {
                                 return next
                               })
                             }}
-                            className="flex w-full flex-col gap-2 px-4 py-3 text-left active:bg-surface-2"
+                            className="flex w-full flex-col gap-2.5 px-4 py-3.5 text-left active:bg-surface-2"
                           >
                             <div className="flex w-full items-center gap-2">
                               <ChevronDown
@@ -496,8 +496,8 @@ function ReportViewer() {
                                 )}
                               />
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-bold text-foreground">{g.name}</p>
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="truncate text-[0.95rem] font-semibold text-foreground">{g.name}</p>
+                                <p className="text-[0.76rem] text-muted-foreground">
                                   {g.items.length} kayıt
                                   {columns
                                     .filter((c) => c.kind === 'number' && c.key !== metric?.key)
@@ -508,16 +508,16 @@ function ReportViewer() {
                               </div>
                               <div className="shrink-0 text-right">
                                 {metric ? (
-                                  <p className="text-sm font-bold tabular-nums text-foreground">
+                                  <p className="text-[0.95rem] font-bold tabular-nums text-foreground">
                                     {g.sums[metric.key]}
                                   </p>
                                 ) : null}
-                                <p className="text-[11px] font-semibold tabular-nums text-primary">
+                                <p className="text-[0.74rem] font-semibold tabular-nums text-muted-foreground">
                                   %{new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }).format(share)}
                                 </p>
                               </div>
                             </div>
-                            <span className="block h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                            <span className="block h-[0.38rem] w-full overflow-hidden rounded-full bg-surface-2">
                               <span
                                 className="block h-full rounded-full bg-primary"
                                 style={{ width: `${Math.max(1.5, share)}%` }}
@@ -525,7 +525,7 @@ function ReportViewer() {
                             </span>
                           </button>
                           {open ? (
-                            <div className="divide-y divide-border/60 border-t border-border">
+                            <div className="divide-y divide-border/70 border-t border-border/70">
                               {g.items.slice(0, limit).map((r, i) => {
                                 const id = `${g.name}|${i}|${r[primary?.key ?? ''] ?? ''}`
                                 return (
@@ -546,7 +546,7 @@ function ReportViewer() {
                     })}
                   </div>
                 ) : (
-                  <div className="mx-4 divide-y divide-border/60 overflow-hidden rounded-2xl border border-border bg-card">
+                  <div className="mx-4 divide-y divide-border/70 overflow-hidden rounded-2xl bg-card">
                     {rows.slice(0, limit).map((r, i) => {
                       const id = `${i}|${r[primary?.key ?? ''] ?? ''}`
                       return (
@@ -567,7 +567,7 @@ function ReportViewer() {
                   <button
                     type="button"
                     onClick={() => setLimit((v) => v + PAGE_STEP)}
-                    className="mx-4 flex h-12 items-center justify-center rounded-2xl border border-border bg-card text-sm font-semibold text-foreground active:bg-surface-2"
+                    className="mx-4 flex h-12 items-center justify-center rounded-2xl bg-card text-[0.9rem] font-semibold text-primary active:bg-surface-2"
                   >
                     {Math.min(PAGE_STEP, rows.length - limit)} kayıt daha göster
                   </button>
@@ -680,23 +680,23 @@ function ReportRow({
         type="button"
         aria-expanded={expanded}
         onClick={onToggle}
-        className="flex w-full flex-col gap-1.5 px-4 py-3 text-left active:bg-surface-2"
+        className="flex w-full flex-col gap-2 px-4 py-3 text-left active:bg-surface-2"
       >
-        <div className="flex w-full items-start gap-2.5">
+        <div className="flex w-full items-center gap-2.5">
           {rank != null ? (
             <span
               className={cn(
-                'mt-0.5 w-5 shrink-0 text-center text-[11px] font-bold tabular-nums',
-                rank <= 3 ? 'text-warning' : 'text-muted-foreground/60',
+                'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[0.74rem] font-bold tabular-nums',
+                rank <= 3 ? 'bg-primary/10 text-primary' : 'bg-surface-2 text-muted-foreground',
               )}
             >
               {rank}
             </span>
           ) : null}
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold leading-snug text-foreground">{title}</p>
+            <p className="text-[0.92rem] font-medium leading-snug text-foreground">{title}</p>
             {secondary.length ? (
-              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              <p className="mt-0.5 truncate text-[0.76rem] text-muted-foreground">
                 {secondary
                   .slice(0, 3)
                   .map((c) => `${c.label} ${row[c.key]}`)
@@ -706,7 +706,7 @@ function ReportRow({
           </div>
           <div className="shrink-0 text-right">
             {metric ? (
-              <p className="text-sm font-bold tabular-nums text-foreground">{row[metric.key] || '—'}</p>
+              <p className="text-[0.95rem] font-semibold tabular-nums text-foreground">{row[metric.key] || '—'}</p>
             ) : null}
             <p className="flex items-center justify-end gap-1.5">
               {comparing && metric ? (
@@ -716,11 +716,11 @@ function ReportRow({
                     inverse={INVERSE_COLUMNS.has(metric.key)}
                   />
                 ) : (
-                  <span className="text-[10px] font-semibold text-info">yeni</span>
+                  <span className="rounded-full bg-info/10 px-1.5 py-[0.14rem] text-[0.68rem] font-semibold text-info">yeni</span>
                 )
               ) : null}
               {ratio && row[ratio.key] && row[ratio.key] !== '—' ? (
-                <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+                <span className="text-[0.74rem] font-medium tabular-nums text-muted-foreground">
                   {row[ratio.key]}
                 </span>
               ) : null}
@@ -728,16 +728,16 @@ function ReportRow({
           </div>
         </div>
         {metric && metricMax > 0 ? (
-          <span className="block h-[3px] w-full overflow-hidden rounded-full bg-white/[0.05]">
+          <span className="block h-[0.3rem] w-full overflow-hidden rounded-full bg-surface-2">
             <span
-              className="block h-full rounded-full bg-primary/70"
+              className="block h-full rounded-full bg-primary"
               style={{ width: `${Math.max(1, share)}%` }}
             />
           </span>
         ) : null}
       </button>
       {expanded ? (
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/60 bg-white/[0.03] px-4 py-3">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 bg-surface-2/60 px-4 py-3.5">
           {columns
             .filter((c) => c.key !== primary?.key)
             .map((c) => {
@@ -745,19 +745,19 @@ function ReportRow({
               const numeric = c.kind === 'money' || c.kind === 'number'
               return (
                 <div key={c.key} className="min-w-0">
-                  <dt className="truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <dt className="truncate text-[0.74rem] text-muted-foreground">
                     {c.label}
                   </dt>
                   <dd
                     className={cn(
-                      'text-[13px] font-semibold text-foreground',
+                      'text-[0.9rem] font-semibold text-foreground',
                       c.kind === 'text' ? 'break-words' : 'tabular-nums',
                     )}
                   >
                     {row[c.key] || '—'}
                   </dd>
                   {prev && numeric && prevValue ? (
-                    <dd className="text-[10px] tabular-nums text-muted-foreground">önceki {prevValue}</dd>
+                    <dd className="text-[0.7rem] tabular-nums text-muted-foreground">önceki {prevValue}</dd>
                   ) : null}
                 </div>
               )
@@ -782,17 +782,17 @@ function TotalsCard({
   )
   if (!cols.length) return null
   return (
-    <div className="mx-4 rounded-2xl border border-primary/30 bg-card px-4 py-3">
-      <p className="text-[11px] font-bold uppercase tracking-widest text-primary">
+    <div className="mx-4 rounded-2xl bg-card p-4">
+      <p className="boss-card-title">
         {searching ? 'Bulunan kayıtların toplamı' : 'Genel toplam'}
       </p>
-      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
         {cols.map((c) => (
           <div key={c.key} className="min-w-0">
-            <dt className="truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <dt className="truncate text-[0.74rem] text-muted-foreground">
               {c.label}
             </dt>
-            <dd className="text-sm font-bold tabular-nums text-foreground">{totals[c.key]}</dd>
+            <dd className="text-[1rem] font-bold tabular-nums text-foreground">{totals[c.key]}</dd>
           </div>
         ))}
       </dl>

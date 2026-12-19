@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Search, Star, X } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
+import { ChipRow, IconButton } from '@/components/boss/ui'
 import {
   BOSS_AI_COMMAND_CATEGORIES,
   type BossAiCommand,
@@ -43,66 +44,46 @@ export function BossMaiCommandSheet({
 
   if (!open) return null
 
+  const chips: Array<{ id: BossAiCommandCategoryId | 'all'; label: string }> = [
+    { id: 'all', label: 'Tümü' },
+    ...BOSS_AI_COMMAND_CATEGORIES.map((c) => ({ id: c.id, label: c.title })),
+  ]
+
   return (
-    <div className="boss-over-native-nav flex flex-col bg-background">
+    <div className="boss-over-native-nav boss-fade-enter flex flex-col bg-background">
       <BossMPageHeader
-        title="Komut listesi"
+        title="Hazır sorular"
         showBack={false}
         syncNativeChrome={false}
-        trailing={
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Kapat"
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground active:bg-surface-2"
-          >
-            <X size={18} />
-          </button>
-        }
+        trailing={<IconButton icon={X} label="Kapat" onClick={onClose} />}
       />
 
-      <div className="border-b border-border px-4 pb-3 space-y-3">
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-2 px-3 h-11">
-          <Search size={16} className="text-muted-foreground shrink-0" />
+      <div className="flex flex-col gap-3 pb-3 pt-1">
+        <label className="mx-4 flex h-12 items-center gap-2.5 rounded-[0.9rem] bg-surface-2 px-3.5">
+          <Search size={18} className="shrink-0 text-muted-foreground" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Komut ara…"
-            className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+            placeholder="Soru ara…"
+            aria-label="Soru ara"
+            className="w-full bg-transparent text-[0.95rem] text-foreground outline-none placeholder:text-muted-foreground"
           />
-        </div>
-
-        <div className="flex gap-2 overflow-x-auto pb-0.5">
-          <CatChip
-            label="Tümü"
-            active={activeCat === 'all'}
-            onClick={() => setActiveCat('all')}
-          />
-          {BOSS_AI_COMMAND_CATEGORIES.map((c) => (
-            <CatChip
-              key={c.id}
-              label={c.title}
-              active={activeCat === c.id}
-              onClick={() => setActiveCat(c.id)}
-            />
-          ))}
-        </div>
+        </label>
+        <ChipRow options={chips} value={activeCat} onChange={setActiveCat} />
       </div>
 
-      <div className="flex-1 overflow-y-auto overscroll-none px-4 py-4 pb-6 space-y-5">
-        <p className="text-[11px] text-muted-foreground leading-relaxed">
-          Yıldız ile ana ekrandaki sık kullanılanlara ekle veya çıkar. Satıra dokununca komut gönderilir.
+      <div className="flex-1 space-y-4 overflow-y-auto overscroll-none px-4 pb-8 pt-1">
+        <p className="px-1 text-[0.78rem] leading-relaxed text-muted-foreground">
+          Bir soruya dokununca hemen sorulur. Yıldıza basarak sık kullandıklarınızı yazı alanının üstüne sabitleyin.
         </p>
 
         {filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-8 text-center">Komut bulunamadı.</p>
+          <p className="py-10 text-center text-[0.9rem] text-muted-foreground">Aradığınız soru bulunamadı.</p>
         ) : (
           filtered.map((cat) => (
-            <section key={cat.id} className="space-y-2">
-              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground px-0.5">
-                {cat.title}
-              </h2>
-              <ul className="rounded-2xl border border-border bg-surface-2 overflow-hidden divide-y divide-border">
+            <section key={cat.id}>
+              <h2 className="boss-eyebrow px-1 pb-1.5">{cat.title}</h2>
+              <ul className="overflow-hidden rounded-2xl bg-card [&>*+*]:border-t [&>*+*]:border-border/70">
                 {cat.commands.map((cmd) => {
                   const fav = isFavorite(cmd.id)
                   return (
@@ -110,16 +91,12 @@ export function BossMaiCommandSheet({
                       <button
                         type="button"
                         onClick={() => onSelect(cmd)}
-                        className="flex-1 min-w-0 text-left px-3.5 py-3 active:bg-surface-3"
+                        className="min-w-0 flex-1 px-4 py-3 text-left active:bg-surface-2"
                       >
-                        <p className="text-sm font-medium text-foreground">{cmd.label}</p>
-                        {cmd.hint ? (
-                          <p className="text-[11px] text-muted-foreground mt-0.5">{cmd.hint}</p>
-                        ) : (
-                          <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">
-                            {cmd.prompt}
-                          </p>
-                        )}
+                        <p className="text-[0.92rem] font-medium text-foreground">{cmd.label}</p>
+                        <p className="mt-0.5 line-clamp-2 text-[0.76rem] text-muted-foreground">
+                          {cmd.hint ? cmd.hint : cmd.prompt}
+                        </p>
                       </button>
                       <button
                         type="button"
@@ -127,12 +104,11 @@ export function BossMaiCommandSheet({
                         aria-pressed={fav}
                         onClick={() => onToggleFavorite(cmd.id)}
                         className={cn(
-                          'w-12 shrink-0 flex items-center justify-center border-l border-border',
-                          fav ? 'text-warning' : 'text-muted-foreground',
-                          'active:bg-surface-3',
+                          'flex w-12 shrink-0 items-center justify-center active:bg-surface-2',
+                          fav ? 'text-warning' : 'text-muted-foreground/60',
                         )}
                       >
-                        <Star size={18} fill={fav ? 'currentColor' : 'none'} />
+                        <Star size={19} fill={fav ? 'currentColor' : 'none'} />
                       </button>
                     </li>
                   )
@@ -143,30 +119,5 @@ export function BossMaiCommandSheet({
         )}
       </div>
     </div>
-  )
-}
-
-function CatChip({
-  label,
-  active,
-  onClick,
-}: {
-  label: string
-  active: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'shrink-0 h-8 px-3 rounded-full border text-xs font-medium whitespace-nowrap transition-colors',
-        active
-          ? 'border-primary/40 bg-primary/15 text-primary'
-          : 'border-border bg-surface-2 text-muted-foreground active:bg-surface-3 active:text-foreground',
-      )}
-    >
-      {label}
-    </button>
   )
 }

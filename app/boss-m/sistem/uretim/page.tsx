@@ -1,46 +1,43 @@
 'use client'
 
-import { Flame } from 'lucide-react'
+import { ChefHat } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
+import { Bone, ListGroup, ListRow, Pill } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadUretimPage } from '@/lib/boss-page-data'
-import { cn } from '@/lib/utils'
 
 export default function BossMUretimPage() {
   const { data, loading } = useBossLoad(loadUretimPage, { areas: [], source: 'mock' })
 
   return (
-    <main className="flex flex-col pb-8">
-      <BossMPageHeader title="Üretim Yerleri" showBack />
+    <main className="flex flex-col gap-3.5 pb-4">
+      <BossMPageHeader
+        title="Üretim yerleri"
+        subtitle={data.areas.length ? `${data.areas.length} kayıt` : undefined}
+        showBack
+      />
 
       {loading ? (
-        <div className="px-4 space-y-2 animate-pulse">
+        <div className="mx-4 flex flex-col gap-2.5">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className="h-14 bg-surface-2 rounded-2xl" />
+            <Bone key={i} className="h-[3.4rem] rounded-2xl" />
           ))}
         </div>
       ) : data.areas.length === 0 ? (
-        <BossMEmptyState icon={Flame} title="Üretim yeri yok" description="Tanımlı üretim alanı bulunamadı." />
+        <BossMEmptyState icon={ChefHat} title="Üretim yeri yok" description="Tanımlı üretim alanı bulunamadı." />
       ) : (
-        <div className="mx-4 bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
+        <ListGroup className="mx-4">
           {data.areas.map((a) => (
-            <div key={a.id} className="flex items-center gap-3 px-4 py-3.5">
-              <div className={cn('w-2 h-2 rounded-full', a.active ? 'bg-success' : 'bg-muted-foreground/30')} />
-              <p className={cn('flex-1 text-sm font-semibold', a.active ? 'text-foreground' : 'text-muted-foreground')}>
-                {a.name}
-              </p>
-              <span
-                className={cn(
-                  'text-[10px] font-semibold px-2 py-0.5 rounded-full',
-                  a.active ? 'bg-success/10 text-success' : 'bg-surface-2 text-muted-foreground',
-                )}
-              >
-                {a.active ? 'Aktif' : 'Pasif'}
-              </span>
-            </div>
+            <ListRow
+              key={a.id}
+              icon={ChefHat}
+              iconTone={a.active ? 'bad' : 'neutral'}
+              title={<span className={a.active ? undefined : 'text-muted-foreground'}>{a.name}</span>}
+              value={<Pill tone={a.active ? 'good' : 'neutral'}>{a.active ? 'Açık' : 'Kapalı'}</Pill>}
+            />
           ))}
-        </div>
+        </ListGroup>
       )}
     </main>
   )

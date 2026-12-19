@@ -58,9 +58,9 @@ import {
 } from '@/lib/boss-product-editor'
 
 const FIELD =
-  'h-12 w-full rounded-2xl border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none'
+  'h-12 w-full rounded-[0.85rem] bg-card px-3.5 text-[0.92rem] text-foreground placeholder:text-muted-foreground outline-none'
 const AREA =
-  'min-h-[88px] w-full resize-none rounded-2xl border border-border bg-card px-3 py-3 text-sm text-foreground placeholder:text-muted-foreground/50 outline-none'
+  'min-h-[88px] w-full resize-none rounded-[0.85rem] bg-card px-3.5 py-3 text-[0.92rem] text-foreground placeholder:text-muted-foreground outline-none'
 
 const EMPTY_LOOKUPS: BossProductEditorLookups = {
   taxes: [],
@@ -92,8 +92,8 @@ function Chip({
       type="button"
       onClick={onClick}
       className={cn(
-        'flex !min-h-8 !min-w-0 shrink-0 items-center rounded-full border px-3 py-1.5 text-xs font-medium',
-        on ? 'border-primary/50 bg-primary/15 text-primary' : 'border-border bg-card text-muted-foreground',
+        'flex !min-h-8 !min-w-0 shrink-0 items-center rounded-full border px-3 py-1.5 text-[0.8rem] font-medium',
+        on ? 'border-transparent bg-foreground text-background' : 'border-transparent bg-card text-ink-soft',
       )}
     >
       {children}
@@ -115,7 +115,7 @@ function Section({
   return (
     <section id={id} className="mb-3 px-4 scroll-mt-14">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">{title}</p>
+        <p className="boss-eyebrow">{title}</p>
         {action}
       </div>
       {children}
@@ -136,7 +136,7 @@ function ToggleRow({
 }) {
   return (
     <div className="flex items-center gap-4 px-4 py-4">
-      <p className={cn('min-w-0 flex-1 text-sm font-medium', danger && checked ? 'text-danger' : 'text-foreground')}>
+      <p className={cn('min-w-0 flex-1 text-[0.92rem] font-medium', danger && checked ? 'text-danger' : 'text-foreground')}>
         {label}
       </p>
       <BossMSwitch checked={checked} onChange={onChange} danger={danger} aria-label={label} />
@@ -703,7 +703,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
               type="button"
               onClick={() => setDeleteOpen(true)}
               aria-label="Ürünü sil"
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-danger transition-colors active:bg-danger/10"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-danger transition-colors active:bg-danger/10"
             >
               <Trash2 size={18} />
             </button>
@@ -713,7 +713,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
 
       <div className="flex-1 overflow-y-auto overscroll-none pb-36">
         {!keyboardOpen && (
-          <div className="sticky top-0 z-20 bg-background/90 px-4 py-2 backdrop-blur-sm">
+          <div className="sticky top-0 z-20 bg-background/90 px-4 py-2 backdrop-blur-xl">
             <div
               className="flex min-w-0 max-w-full gap-2 overflow-x-auto"
               style={{ touchAction: 'pan-x' }}
@@ -727,7 +727,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                     onClick={() =>
                       document.getElementById(`sec-${n.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                     }
-                    className="flex !min-h-8 !min-w-0 shrink-0 items-center rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground"
+                    className="flex !min-h-8 !min-w-0 shrink-0 items-center rounded-full bg-card px-3 py-1.5 text-[0.8rem] text-muted-foreground"
                   >
                     {n.label}
                   </button>
@@ -740,7 +740,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
           id="sec-genel"
           title="Genel"
           action={
-            <span className="rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-muted-foreground">
+            <span className="rounded-full bg-card px-2.5 py-1 text-[0.74rem] text-muted-foreground">
               {isMenu ? 'Menü' : 'Tek ürün'}
             </span>
           }
@@ -761,7 +761,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
             />
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="boss-eyebrow mb-1.5 px-1">
                   Birim
                 </p>
                 <select
@@ -775,7 +775,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                 </select>
               </div>
               <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="boss-eyebrow mb-1.5 px-1">
                   Sıra
                 </p>
                 <input
@@ -794,7 +794,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
           id="sec-fiyat"
           title="Fiyat"
           action={
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <label className="flex items-center gap-2 text-[0.8rem] text-muted-foreground">
               <BossMSwitch
                 checked={priceByService}
                 onChange={setPriceByService}
@@ -808,24 +808,24 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
             <div className="space-y-2">
               <BossMMoneyInput value={singlePrice} onChange={setSinglePrice} />
               <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="boss-eyebrow mb-1.5 px-1">
                   İndirimsiz
                 </p>
                 <CompactMoney value={singleOriginal} onChange={setSingleOriginal} />
               </div>
             </div>
           ) : (
-            <div className="space-y-2 rounded-2xl border border-border bg-card/90 p-3">
+            <div className="space-y-2 rounded-2xl bg-card p-3">
               {channels.map((ch) => (
                 <div key={ch} className="space-y-1.5">
-                  <p className="text-xs font-medium text-muted-foreground">
+                  <p className="text-[0.8rem] font-medium text-muted-foreground">
                     {lookups.channelLabels[ch] ?? ch}
                   </p>
                   <CompactMoney
                     value={channelSale[ch] ?? ''}
                     onChange={(v) => setChannelSale((p) => ({ ...p, [ch]: v }))}
                   />
-                  <p className="text-[11px] text-muted-foreground">İndirimsiz</p>
+                  <p className="text-[0.74rem] text-muted-foreground">İndirimsiz</p>
                   <CompactMoney
                     value={channelOriginal[ch] ?? ''}
                     onChange={(v) => setChannelOriginal((p) => ({ ...p, [ch]: v }))}
@@ -834,18 +834,18 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
               ))}
             </div>
           )}
-          <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="mt-3 overflow-hidden rounded-2xl bg-card">
             <ToggleRow label="Açık fiyat" checked={openPriced} onChange={setOpenPriced} />
             {openPriced && (
-              <div className="grid grid-cols-2 gap-2 border-t border-border p-3">
+              <div className="grid grid-cols-2 gap-2 border-t border-border/70 p-3">
                 <div>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  <p className="boss-eyebrow mb-1.5 px-1">
                     Min
                   </p>
                   <CompactMoney value={openMin} onChange={setOpenMin} />
                 </div>
                 <div>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  <p className="boss-eyebrow mb-1.5 px-1">
                     Max
                   </p>
                   <CompactMoney value={openMax} onChange={setOpenMax} />
@@ -856,7 +856,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
           {isMass && (
             <div className="mt-3 grid grid-cols-3 gap-2">
               <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="boss-eyebrow mb-1.5 px-1">
                   Min g
                 </p>
                 <input
@@ -867,7 +867,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                 />
               </div>
               <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="boss-eyebrow mb-1.5 px-1">
                   Max g
                 </p>
                 <input
@@ -878,7 +878,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                 />
               </div>
               <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="boss-eyebrow mb-1.5 px-1">
                   Adım g
                 </p>
                 <input
@@ -912,7 +912,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
             id="sec-uretim"
             title="Üretim yeri"
             action={
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <label className="flex items-center gap-2 text-[0.8rem] text-muted-foreground">
                 <BossMSwitch
                   checked={productionByService}
                   onChange={setProductionByService}
@@ -935,10 +935,10 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                 ))}
               </div>
             ) : (
-              <div className="space-y-3 rounded-2xl border border-border bg-card/90 p-3">
+              <div className="space-y-3 rounded-2xl bg-card p-3">
                 {channels.map((ch) => (
                   <div key={ch}>
-                    <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+                    <p className="mb-1.5 text-[0.8rem] font-medium text-muted-foreground">
                       {lookups.channelLabels[ch] ?? ch}
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -966,7 +966,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
 
         <Section id="sec-medya" title="Medya">
           {isNew ? (
-            <p className="rounded-2xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+            <p className="rounded-2xl border border-dashed border-input px-3 py-4 text-center text-[0.8rem] text-muted-foreground">
               Görsel eklemek için önce ürünü kaydedin.
             </p>
           ) : (
@@ -998,7 +998,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
               type="button"
               disabled={mediaBusy}
               onClick={() => mainFileRef.current?.click()}
-              className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-card"
+              className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-card"
             >
               {preview ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -1012,7 +1012,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                 type="button"
                 disabled={mediaBusy}
                 onClick={() => mainFileRef.current?.click()}
-                className="flex h-11 w-full items-center justify-center rounded-2xl border border-border bg-card text-sm text-foreground"
+                className="flex h-11 w-full items-center justify-center rounded-full bg-card text-[0.92rem] text-foreground"
               >
                 {mediaBusy ? 'Yükleniyor…' : 'Ana görsel'}
               </button>
@@ -1020,7 +1020,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                 type="button"
                 disabled={mediaBusy || !canAddMedia}
                 onClick={() => galleryFileRef.current?.click()}
-                className="flex h-11 w-full items-center justify-center rounded-2xl border border-border bg-card text-sm text-foreground disabled:text-muted-foreground"
+                className="flex h-11 w-full items-center justify-center rounded-full bg-card text-[0.92rem] text-foreground disabled:text-muted-foreground"
               >
                 Galeri ekle
               </button>
@@ -1036,7 +1036,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                     type="button"
                     disabled={mediaBusy}
                     onClick={() => void handleDeleteGallery(g.id)}
-                    className="absolute -right-1 -top-1 flex !h-7 !w-7 !min-h-0 !min-w-0 items-center justify-center rounded-full border border-border bg-background text-danger"
+                    className="absolute -right-1 -top-1 flex !h-7 !w-7 !min-h-0 !min-w-0 items-center justify-center rounded-full bg-surface-2 text-danger"
                     aria-label="Görseli sil"
                   >
                     <Trash2 size={12} />
@@ -1059,7 +1059,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="boss-eyebrow mb-1.5 px-1">
                   PLU
                 </p>
                 <input
@@ -1070,7 +1070,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                 />
               </div>
               <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <p className="boss-eyebrow mb-1.5 px-1">
                   Barkod
                 </p>
                 <input
@@ -1093,7 +1093,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
               placeholder="Uzun açıklama"
             />
             <div>
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+              <p className="boss-eyebrow mb-1.5 px-1">
                 Etiketler
               </p>
               <div className="flex flex-wrap gap-2">
@@ -1102,7 +1102,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                     key={t}
                     type="button"
                     onClick={() => setTagLabels((p) => p.filter((x) => x !== t))}
-                    className="flex !min-h-8 !min-w-0 items-center rounded-full border border-primary/40 bg-primary/15 px-3 py-1.5 text-xs text-primary"
+                    className="flex !min-h-8 !min-w-0 items-center rounded-full bg-primary/10 px-3.5 py-1.5 text-[0.8rem] font-semibold text-primary"
                   >
                     {t}
                   </button>
@@ -1136,14 +1136,14 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
               <button
                 type="button"
                 onClick={() => setSizeRows((p) => [...p, newSizeRow()])}
-                className="flex !min-h-8 !min-w-0 items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-foreground"
+                className="flex !min-h-8 !min-w-0 items-center gap-1 rounded-full bg-card px-3 py-1.5 text-[0.8rem] text-foreground"
               >
                 <Plus size={12} />
                 Ekle
               </button>
             }
           >
-            <div className="mb-3 overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="mb-3 overflow-hidden rounded-2xl bg-card">
               <ToggleRow
                 label="Özel boyut"
                 checked={customSizeEnabled}
@@ -1157,19 +1157,19 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
               placeholder="Standart porsiyon adı"
             />
             {sizeRows.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+              <p className="rounded-2xl border border-dashed border-input px-3 py-4 text-center text-[0.8rem] text-muted-foreground">
                 Henüz boyut yok.
               </p>
             ) : (
               <div className="space-y-3">
                 {sizeRows.map((s, idx) => (
-                  <div key={s.key} className="space-y-2 rounded-2xl border border-border bg-card/90 p-3">
+                  <div key={s.key} className="space-y-2 rounded-2xl bg-card p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-medium text-muted-foreground">Boyut {idx + 1}</p>
+                      <p className="text-[0.8rem] font-medium text-muted-foreground">Boyut {idx + 1}</p>
                       <button
                         type="button"
                         onClick={() => setSizeRows((p) => p.filter((x) => x.key !== s.key))}
-                        className="flex !h-9 !w-9 !min-h-0 !min-w-0 items-center justify-center rounded-xl border border-danger/40 text-danger"
+                        className="flex !h-9 !w-9 !min-h-0 !min-w-0 items-center justify-center rounded-full bg-danger/10 text-danger"
                         aria-label="Boyutu sil"
                       >
                         <Trash2 size={14} />
@@ -1214,7 +1214,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                       <div className="space-y-2">
                         {channels.map((ch) => (
                           <div key={ch}>
-                            <p className="mb-1 text-[11px] text-muted-foreground">
+                            <p className="mb-1 text-[0.74rem] text-muted-foreground">
                               {lookups.channelLabels[ch] ?? ch}
                             </p>
                             <CompactMoney
@@ -1251,7 +1251,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
 
         {!isMenu && (
           <Section id="sec-alerjen" title="Alerjenler">
-            <div className="mb-3 overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="mb-3 overflow-hidden rounded-2xl bg-card">
               <ToggleRow
                 label="Alerjen yok"
                 checked={noAllergens}
@@ -1278,7 +1278,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
               </div>
             )}
             <div className="mt-3">
-              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+              <p className="boss-eyebrow mb-1.5 px-1">
                 Kalori
               </p>
               <input
@@ -1294,7 +1294,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
         {isMenu && (
           <Section id="sec-menu" title="Menü seçim">
             {lookups.menuGroups.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+              <p className="rounded-2xl border border-dashed border-input px-3 py-4 text-center text-[0.8rem] text-muted-foreground">
                 Henüz menü seçim grubu yok.
               </p>
             ) : (
@@ -1316,7 +1316,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
         {!isMenu && (
           <Section id="sec-tercih" title="Tercihler">
             {lookups.preferenceGroups.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+              <p className="rounded-2xl border border-dashed border-input px-3 py-4 text-center text-[0.8rem] text-muted-foreground">
                 Henüz tercih grubu yok.
               </p>
             ) : (
@@ -1340,13 +1340,13 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                       return (
                         <div
                           key={id}
-                          className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2"
+                          className="flex items-center gap-2 rounded-xl bg-card px-3 py-2"
                         >
-                          <p className="min-w-0 flex-1 truncate text-sm">{g.name}</p>
+                          <p className="min-w-0 flex-1 truncate text-[0.92rem]">{g.name}</p>
                           <button
                             type="button"
                             onClick={() => setPreferenceIds((p) => moveId(p, id, -1))}
-                            className="flex !h-9 !w-9 !min-h-0 !min-w-0 items-center justify-center rounded-lg text-muted-foreground"
+                            className="flex !h-9 !w-9 !min-h-0 !min-w-0 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2"
                             aria-label="Yukarı"
                           >
                             <ChevronUp size={16} />
@@ -1354,7 +1354,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
                           <button
                             type="button"
                             onClick={() => setPreferenceIds((p) => moveId(p, id, 1))}
-                            className="flex !h-9 !w-9 !min-h-0 !min-w-0 items-center justify-center rounded-lg text-muted-foreground"
+                            className="flex !h-9 !w-9 !min-h-0 !min-w-0 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2"
                             aria-label="Aşağı"
                           >
                             <ChevronDown size={16} />
@@ -1370,15 +1370,15 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
         )}
 
         <Section id="sec-durum" title="Durum">
-          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="divide-y divide-border/70 overflow-hidden rounded-2xl bg-card">
             <ToggleRow label="Ürün aktif" checked={salesOn} onChange={setSalesOn} />
             <ToggleRow label="Müşteriye gizle" checked={hidden} onChange={setHidden} />
-            <ToggleRow label="Tükendi (86)" checked={tukendi} onChange={setTukendi} danger />
+            <ToggleRow label="Tükendi" checked={tukendi} onChange={setTukendi} danger />
             {!isMenu && (
               <div className="flex items-center gap-4 px-4 py-4">
-                <p className="min-w-0 flex-1 text-sm font-medium">Hazırlık (dk)</p>
+                <p className="min-w-0 flex-1 text-[0.92rem] font-medium">Hazırlık (dk)</p>
                 <input
-                  className="h-11 w-20 rounded-xl border border-border bg-background px-2 text-right text-sm tabular-nums"
+                  className="h-11 w-20 rounded-[0.7rem] bg-surface-2 px-2.5 text-right text-[0.92rem] tabular-nums"
                   inputMode="numeric"
                   value={prepMinutes}
                   onChange={(e) => setPrepMinutes(digitsOnly(e.target.value, 3))}
@@ -1388,17 +1388,17 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
           </div>
 
           {stockText && (
-            <p className="mt-2 px-1 text-xs text-muted-foreground">Stok: {stockText}</p>
+            <p className="mt-2 px-1 text-[0.8rem] text-muted-foreground">Stok: {stockText}</p>
           )}
 
-          <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="mt-3 overflow-hidden rounded-2xl bg-card">
             <ToggleRow
               label="Satış servise göre"
               checked={salesModeByService}
               onChange={setSalesModeByService}
             />
             {salesModeByService && (
-              <div className="space-y-1 border-t border-border px-2 pb-2">
+              <div className="space-y-1 border-t border-border/70 px-2 pb-2">
                 {channels.map((ch) => (
                   <ToggleRow
                     key={ch}
@@ -1411,14 +1411,14 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
             )}
           </div>
 
-          <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="mt-3 overflow-hidden rounded-2xl bg-card">
             <ToggleRow
               label="Saat kısıtı"
               checked={timeRestricted}
               onChange={setTimeRestricted}
             />
             {timeRestricted && (
-              <div className="space-y-3 border-t border-border p-3">
+              <div className="space-y-3 border-t border-border/70 p-3">
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     type="time"
@@ -1450,23 +1450,23 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
         </Section>
 
         {saveError && (
-          <p className="px-4 pb-2 text-sm text-danger" role="alert">
+          <p className="px-4 pb-2 text-[0.92rem] text-danger" role="alert">
             {saveError}
           </p>
         )}
       </div>
 
-      <div className="boss-fixed-action-bar border-t border-border bg-background/90 px-4 pt-3 pb-3 backdrop-blur-sm">
+      <div className="boss-fixed-action-bar border-t border-border/70 bg-background/90 px-4 pt-3 pb-3 backdrop-blur-xl">
         <button
           type="button"
           onClick={() => void handleSave()}
           disabled={!valid || saved || saving}
           className={cn(
-            'flex h-13 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold transition-all',
+            'flex h-13 w-full items-center justify-center gap-2 rounded-full text-[0.92rem] font-bold transition-all',
             saved
-              ? 'bg-success text-white'
+              ? 'bg-success text-success-foreground'
               : valid && !saving
-                ? 'bg-primary text-white active:scale-[0.98]'
+                ? 'bg-primary text-primary-foreground active:scale-[0.98]'
                 : 'bg-surface-2 text-muted-foreground',
           )}
         >
@@ -1499,7 +1499,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
               type="button"
               disabled={deleting}
               onClick={() => setDeleteOpen(false)}
-              className="flex h-12 items-center justify-center rounded-2xl border border-border bg-card text-sm font-semibold text-foreground active:bg-surface-2"
+              className="flex h-12 items-center justify-center rounded-full bg-card text-[0.92rem] font-semibold text-foreground active:bg-surface-2"
             >
               Vazgeç
             </button>
@@ -1507,14 +1507,14 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
               type="button"
               disabled={deleting}
               onClick={() => void handleDelete()}
-              className="flex h-12 items-center justify-center rounded-2xl bg-danger text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+              className="flex h-12 items-center justify-center rounded-full bg-danger text-[0.92rem] font-semibold text-danger-foreground active:scale-[0.98] disabled:opacity-60"
             >
               {deleting ? 'Siliniyor…' : 'Sil'}
             </button>
           </div>
         }
       >
-        <p className="text-sm leading-relaxed text-muted-foreground">
+        <p className="text-[0.92rem] leading-relaxed text-muted-foreground">
           Menüden kaldırılır. Stokta kullanıldıysa silinmez, pasife alınır.
         </p>
       </BossMBottomSheet>

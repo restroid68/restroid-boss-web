@@ -54,7 +54,7 @@ export function BossMRangeBar({ value, onChange, className }: Props) {
 
   return (
     <>
-      <div className={cn('flex items-center gap-2 overflow-x-auto px-4', className)}>
+      <div className={cn('flex items-center gap-2 overflow-x-auto px-4 pb-1', className)}>
         <button
           type="button"
           onClick={() => {
@@ -63,15 +63,15 @@ export function BossMRangeBar({ value, onChange, className }: Props) {
           }}
           aria-label="Tarih aralığı seç"
           className={cn(
-            'flex h-10 !min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold',
+            'boss-press flex h-10 !min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.82rem] font-semibold',
             quickActive
-              ? 'border-border bg-card text-foreground'
-              : 'border-primary/50 bg-primary/15 text-primary',
+              ? 'bg-card text-foreground shadow-[var(--boss-shadow-card)]'
+              : 'bg-foreground text-background',
           )}
         >
-          <CalendarRange size={15} className={quickActive ? 'text-primary' : undefined} />
+          <CalendarRange size={16} className={quickActive ? 'text-primary' : undefined} />
           <span className="whitespace-nowrap">
-            {quickActive ? 'Tarih seç' : formatBossRange(value, today)}
+            {quickActive ? 'Takvim' : formatBossRange(value, today)}
           </span>
         </button>
         {QUICK.map((id) => {
@@ -84,10 +84,10 @@ export function BossMRangeBar({ value, onChange, className }: Props) {
               onClick={() => pick(id)}
               aria-pressed={active}
               className={cn(
-                'h-10 !min-h-10 !min-w-0 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors',
+                'h-10 !min-h-10 !min-w-0 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[0.82rem] font-semibold transition-colors',
                 active
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-card text-muted-foreground active:bg-surface-2',
+                  ? 'bg-foreground text-background'
+                  : 'bg-card text-ink-soft shadow-[var(--boss-shadow-card)] active:bg-surface-2',
               )}
             >
               {label}
@@ -182,7 +182,7 @@ function RangeSheet({
           type="button"
           disabled={!ready}
           onClick={() => onApply({ preset: 'custom', from: effFrom, to: effTo })}
-          className="flex h-12 w-full items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground active:opacity-85 disabled:opacity-40"
+          className="flex h-[3.1rem] w-full items-center justify-center rounded-2xl bg-primary text-[0.95rem] font-semibold text-primary-foreground active:opacity-85 disabled:opacity-40"
         >
           Uygula
         </button>
@@ -200,10 +200,8 @@ function RangeSheet({
                 onApply(bossRangeForPreset(p.id, today))
               }}
               className={cn(
-                'flex h-11 items-center justify-between rounded-xl border px-3 text-left text-sm font-medium',
-                active
-                  ? 'border-primary/50 bg-primary/15 text-primary'
-                  : 'border-border bg-card text-foreground active:bg-surface-2',
+                'flex h-11 items-center justify-between rounded-xl px-3.5 text-left text-[0.88rem] font-semibold',
+                active ? 'bg-primary/10 text-primary' : 'bg-surface-2 text-foreground active:bg-surface-3',
               )}
             >
               {p.label}
@@ -213,19 +211,17 @@ function RangeSheet({
         })}
       </div>
 
-      <p className="pb-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-        Özel aralık
-      </p>
+      <p className="boss-eyebrow pb-2">Özel aralık</p>
       <div className="flex items-center justify-between gap-2 pb-2">
         <button
           type="button"
           aria-label="Önceki ay"
           onClick={() => shiftMonth(-1)}
-          className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground active:bg-surface-2"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-primary active:bg-surface-2"
         >
-          <ChevronLeft size={20} />
+          <ChevronLeft size={22} />
         </button>
-        <p className="text-sm font-semibold capitalize text-foreground">
+        <p className="text-[0.98rem] font-semibold capitalize text-foreground">
           {formatBossMonthTitle(viewYear, viewMonth)}
         </p>
         <button
@@ -233,16 +229,16 @@ function RangeSheet({
           aria-label="Sonraki ay"
           disabled={!canNext}
           onClick={() => shiftMonth(1)}
-          className="flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground active:bg-surface-2 disabled:opacity-30"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-primary active:bg-surface-2 disabled:opacity-30"
         >
-          <ChevronRight size={20} />
+          <ChevronRight size={22} />
         </button>
       </div>
       <div className="grid grid-cols-7 gap-y-1 pb-1">
         {BOSS_WEEKDAYS.map((w) => (
           <span
             key={w}
-            className="py-1 text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+            className="py-1 text-center text-[0.68rem] font-semibold text-muted-foreground"
           >
             {w}
           </span>
@@ -262,14 +258,14 @@ function RangeSheet({
               disabled={disabled}
               onClick={() => tapDay(cell)}
               className={cn(
-                'flex h-10 !min-h-10 !min-w-0 w-full items-center justify-center text-sm font-semibold tabular-nums',
+                'flex h-11 !min-h-11 !min-w-0 w-full items-center justify-center text-[0.95rem] font-medium tabular-nums',
                 isEdge
-                  ? 'rounded-xl bg-primary text-primary-foreground'
+                  ? 'rounded-full bg-primary font-semibold text-primary-foreground'
                   : inRange
-                    ? 'bg-primary/15 text-foreground'
+                    ? 'bg-primary/10 text-foreground'
                     : cell === today
-                      ? 'rounded-xl border border-primary/40 text-primary'
-                      : 'rounded-xl text-foreground active:bg-surface-2',
+                      ? 'rounded-full font-bold text-primary'
+                      : 'rounded-full text-foreground active:bg-surface-2',
                 disabled && 'opacity-30',
               )}
             >

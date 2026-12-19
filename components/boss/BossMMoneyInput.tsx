@@ -24,7 +24,7 @@ type Props = {
 }
 
 /**
- * Sağa hizalı tutar + sağda pasif para birimi yuvası (₺).
+ * Büyük tutar alanı: solda soluk para birimi, sağa hizalı rakam.
  * Yazarken ham string; blur’da parse.
  */
 export function BossMMoneyInput({
@@ -51,11 +51,16 @@ export function BossMMoneyInput({
   return (
     <div
       className={cn(
-        'flex h-14 items-stretch overflow-hidden rounded-xl border bg-card/90 transition-all',
-        focused ? 'border-primary/50 ring-2 ring-primary/30' : 'border-border',
+        'flex h-16 items-center gap-2 rounded-2xl bg-card px-4 transition-shadow',
+        focused ? 'ring-2 ring-primary/45' : 'ring-1 ring-border',
+        disabled && 'opacity-60',
         className,
       )}
+      onClick={() => ref.current?.focus()}
     >
+      <span aria-hidden className="shrink-0 text-[1.3rem] font-semibold text-muted-foreground">
+        {currency}
+      </span>
       <input
         ref={ref}
         id={id}
@@ -67,9 +72,12 @@ export function BossMMoneyInput({
         onChange={(e) => onChange(sanitizeMoneyTyping(e.target.value))}
         onFocus={(e) => {
           setFocused(true)
+          // currentTarget olay bitince boşalır; öğeyi şimdi al, yoksa bir sonraki karede hata verir.
+          const el = e.currentTarget
           requestAnimationFrame(() => {
-            e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })
-            e.currentTarget.select()
+            if (!el.isConnected) return
+            el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+            el.select()
           })
         }}
         onBlur={() => {
@@ -77,17 +85,11 @@ export function BossMMoneyInput({
           onBlurAmount?.(parseMoneyTR(value))
         }}
         className={cn(
-          'min-w-0 flex-1 bg-transparent px-4 text-right text-2xl font-bold tabular-nums text-foreground outline-none placeholder:text-muted-foreground/40',
+          'min-w-0 flex-1 bg-transparent text-right text-[1.75rem] font-bold tabular-nums text-foreground outline-none placeholder:text-muted-foreground/40',
           accentClassName,
           inputClassName,
         )}
       />
-      <div
-        aria-hidden
-        className="flex w-14 shrink-0 items-center justify-center border-l border-border bg-surface-2/80 text-sm font-semibold text-muted-foreground"
-      >
-        {currency}
-      </div>
     </div>
   )
 }

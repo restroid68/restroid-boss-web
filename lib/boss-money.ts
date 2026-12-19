@@ -24,6 +24,16 @@ export function parseMoneyTR(v: unknown): number {
   return neg ? -n : n
 }
 
+/**
+ * Ekranda biçimlenmiş tutarı ("₺1.860", "-₺4.850,75") sayıya çevirir: nokta binlik, virgül ondalıktır.
+ * API'den gelen ham değerler için parseMoneyTR kullanın (orada tek nokta ondalık sayılır).
+ */
+export function parseDisplayMoneyTR(v: unknown): number {
+  const s = String(v ?? '').replace(/[^\d,\-]/g, '').replace(',', '.')
+  const n = Number(s)
+  return Number.isFinite(n) ? n : 0
+}
+
 /** Gösterim — tam sayı veya 2 ondalık (gerektiğinde) */
 export function formatMoneyTR(n: number, fractionDigits = 0): string {
   const safe = Number.isFinite(n) ? n : 0

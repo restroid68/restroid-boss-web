@@ -21,8 +21,8 @@ export const TONE_TEXT: Record<BossReportTone, string> = {
   sky: 'text-info',
   amber: 'text-warning',
   rose: 'text-danger',
-  violet: 'text-[#A78BFA]',
-  cyan: 'text-[#22D3EE]',
+  violet: 'text-primary',
+  cyan: 'text-info',
 }
 
 const TONE_BAR: Record<BossReportTone, string> = {
@@ -30,8 +30,8 @@ const TONE_BAR: Record<BossReportTone, string> = {
   sky: 'bg-info',
   amber: 'bg-warning',
   rose: 'bg-danger',
-  violet: 'bg-[#A78BFA]',
-  cyan: 'bg-[#22D3EE]',
+  violet: 'bg-primary',
+  cyan: 'bg-info',
 }
 
 /** Önceki döneme göre % değişim; önceki 0 ise gösterilmez. */
@@ -58,12 +58,16 @@ export function DeltaBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-0.5 text-[11px] font-semibold tabular-nums',
-        good == null ? 'text-muted-foreground' : good ? 'text-success' : 'text-danger',
+        'inline-flex items-center gap-0.5 rounded-full px-1.5 py-[0.14rem] text-[0.72rem] font-semibold tabular-nums',
+        good == null
+          ? 'bg-surface-2 text-muted-foreground'
+          : good
+            ? 'bg-success/10 text-success'
+            : 'bg-danger/10 text-danger',
         className,
       )}
     >
-      {flat ? null : <Icon size={11} strokeWidth={2.5} />}
+      {flat ? null : <Icon size={12} strokeWidth={2.5} />}
       {flat ? '' : up ? '+' : '-'}%
       {new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 }).format(Math.abs(pct))}
     </span>
@@ -84,7 +88,7 @@ export function SummaryCards({
   // Çok kartlı özet yatay şerit olur — liste ekranın altına itilmesin.
   const strip = cards.length > 4
   return (
-    <div className={strip ? 'flex gap-2 overflow-x-auto px-4' : 'grid grid-cols-2 gap-2 px-4'}>
+    <div className={strip ? 'flex gap-2.5 overflow-x-auto px-4 pb-1' : 'grid grid-cols-2 gap-2.5 px-4'}>
       {cards.map((c, i) => {
         const prev = prevByKey.get(c.key)
         const pct = prev ? deltaPct(parseReportNumber(c.value), parseReportNumber(prev.value)) : null
@@ -93,25 +97,26 @@ export function SummaryCards({
           <div
             key={c.key}
             className={cn(
-              'rounded-2xl border border-border bg-card px-3.5 py-3',
+              'rounded-2xl bg-card p-4',
               wide && 'col-span-2',
-              strip && 'min-w-[9.25rem] shrink-0',
+              strip && 'min-w-[10rem] shrink-0',
             )}
           >
-            <p className="truncate text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-              {c.label}
-            </p>
+            <p className="truncate text-[0.8rem] font-medium text-muted-foreground">{c.label}</p>
             <p
               className={cn(
-                'mt-1 truncate font-bold tabular-nums',
-                wide ? 'text-2xl' : 'text-lg',
-                TONE_TEXT[c.tone],
+                'mt-1 truncate font-bold tracking-tight tabular-nums',
+                wide ? 'text-[2rem] leading-tight' : 'text-[1.3rem]',
+                // İlk büyük rakam nötr kalır; renk yalnızca uyarı/iyi-kötü anlamı taşıyanlarda.
+                wide || c.tone === 'sky' || c.tone === 'violet' || c.tone === 'cyan'
+                  ? 'text-foreground'
+                  : TONE_TEXT[c.tone],
               )}
             >
               {c.value}
             </p>
             {prev ? (
-              <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <p className="mt-1 flex items-center gap-1.5 text-[0.72rem] text-muted-foreground">
                 <DeltaBadge pct={pct} inverse={INVERSE_SUMMARY_KEYS.has(c.key)} />
                 <span className="truncate">önceki {prev.value}</span>
               </p>
@@ -151,17 +156,15 @@ export function TrendBars({
   const best = points.reduce((a, b) => (b.v > a.v ? b : a), points[0])
   const shown = active != null ? points[active] : best
   return (
-    <div className="mx-4 rounded-2xl border border-border bg-card px-3.5 py-3">
+    <div className="mx-4 rounded-2xl bg-card p-4">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-          {metric.label} · gün gün
-        </p>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="boss-card-title truncate">{metric.label} · gün gün</p>
+        <p className="shrink-0 text-[0.76rem] text-muted-foreground">
           {active != null ? shown.label : `En iyi ${shown.label}`}{' '}
           <span className="font-semibold tabular-nums text-foreground">{shown.raw}</span>
         </p>
       </div>
-      <div className="mt-3 flex h-20 items-end gap-[3px]">
+      <div className="mt-4 flex h-24 items-end gap-[3px]">
         {points.map((p, i) => (
           <button
             key={`${p.t}-${i}`}
@@ -172,15 +175,15 @@ export function TrendBars({
           >
             <span
               className={cn(
-                'w-full rounded-t-[3px]',
-                (active ?? -1) === i ? 'bg-primary' : p === best ? 'bg-primary/80' : 'bg-primary/35',
+                'w-full rounded-t-[0.28rem]',
+                (active ?? -1) === i ? 'bg-primary' : p === best && active == null ? 'bg-primary' : 'bg-primary/25',
               )}
               style={{ height: `${Math.max(3, (p.v / max) * 100)}%` }}
             />
           </button>
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[10px] tabular-nums text-muted-foreground">
+      <div className="mt-1.5 flex justify-between text-[0.66rem] tabular-nums text-muted-foreground">
         <span>{points[0].label}</span>
         <span>{points[points.length - 1].label}</span>
       </div>
@@ -212,32 +215,26 @@ export function DensityHeatmap({ density }: { density: NonNullable<BossReportRes
 
   return (
     <div className="mx-4 flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl border border-border bg-card px-3.5 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            En yoğun saat
-          </p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-warning">
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="rounded-2xl bg-card p-4">
+          <p className="text-[0.8rem] font-medium text-muted-foreground">En yoğun saat</p>
+          <p className="mt-1 text-[1.3rem] font-bold tracking-tight tabular-nums text-foreground">
             {pad(peakHour)}:00–{pad((peakHour + 1) % 24)}:00
           </p>
         </div>
-        <div className="rounded-2xl border border-border bg-card px-3.5 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            En yoğun gün
-          </p>
-          <p className="mt-1 text-lg font-bold text-info">{DENSITY_DAYS[peakDay] ?? '—'}</p>
+        <div className="rounded-2xl bg-card p-4">
+          <p className="text-[0.8rem] font-medium text-muted-foreground">En yoğun gün</p>
+          <p className="mt-1 text-[1.3rem] font-bold tracking-tight text-foreground">{DENSITY_DAYS[peakDay] ?? '—'}</p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card px-3 py-3">
-        <p className="pb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-          Saatlik yoğunluk
-        </p>
+      <div className="rounded-2xl bg-card p-4">
+        <p className="boss-card-title pb-3">Saatlik yoğunluk</p>
         <div className="flex h-16 items-end gap-[2px] pl-8">
           {hours.map((h) => (
             <span
               key={h}
-              className={cn('flex-1 rounded-t-[2px]', h === peakHour ? 'bg-warning' : 'bg-primary/45')}
+              className={cn('flex-1 rounded-t-[0.2rem]', h === peakHour ? 'bg-primary' : 'bg-primary/25')}
               style={{ height: `${Math.max(2, (byHour[h] / maxHour) * 100)}%` }}
             />
           ))}
@@ -245,7 +242,7 @@ export function DensityHeatmap({ density }: { density: NonNullable<BossReportRes
         <div className="mt-2 flex flex-col gap-[2px]">
           {cells.map((row, d) => (
             <div key={d} className="flex items-center gap-[2px]">
-              <span className="w-8 shrink-0 text-[10px] font-medium text-muted-foreground">
+              <span className="w-8 shrink-0 text-[0.68rem] font-medium text-muted-foreground">
                 {DENSITY_DAYS[d]}
               </span>
               {hours.map((h) => {
@@ -257,8 +254,8 @@ export function DensityHeatmap({ density }: { density: NonNullable<BossReportRes
                     style={{
                       background:
                         v > 0
-                          ? `color-mix(in srgb, var(--primary) ${Math.round(18 + (v / max) * 82)}%, transparent)`
-                          : 'rgba(255,255,255,0.04)',
+                          ? `color-mix(in srgb, var(--primary) ${Math.round(14 + (v / max) * 86)}%, transparent)`
+                          : 'var(--surface-2)',
                     }}
                   />
                 )
@@ -268,7 +265,7 @@ export function DensityHeatmap({ density }: { density: NonNullable<BossReportRes
         </div>
         <div className="mt-1 flex gap-[2px] pl-8">
           {hours.map((h, i) => (
-            <span key={h} className="flex-1 text-center text-[9px] tabular-nums text-muted-foreground">
+            <span key={h} className="flex-1 text-center text-[0.6rem] tabular-nums text-muted-foreground">
               {i % 3 === 0 ? pad(h) : ''}
             </span>
           ))}
@@ -286,28 +283,28 @@ export function SectionCard({ section }: { section: BossReportSection }) {
   const middle = rest.slice(0, -1)
   const bold = new Set(section.boldRows ?? [])
   return (
-    <div className="mx-4 overflow-hidden rounded-2xl border border-border bg-card">
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+    <div className="mx-4 overflow-hidden rounded-2xl bg-card">
+      <div className="flex items-center gap-2 px-4 pb-2 pt-3.5">
         <span className={cn('h-2 w-2 rounded-full', TONE_BAR[section.tone])} />
-        <p className={cn('text-sm font-semibold', TONE_TEXT[section.tone])}>{section.title}</p>
+        <p className="boss-card-title">{section.title}</p>
       </div>
       {section.rows.length === 0 ? (
-        <p className="px-4 py-5 text-center text-xs text-muted-foreground">Kayıt yok.</p>
+        <p className="px-4 py-5 text-center text-[0.82rem] text-muted-foreground">Kayıt yok.</p>
       ) : (
-        <div className="divide-y divide-border/60">
+        <div className="divide-y divide-border/70">
           {section.rows.map((row, i) => (
-            <div key={i} className="flex items-start gap-3 px-4 py-2.5">
+            <div key={i} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <p
                   className={cn(
-                    'text-[13px] leading-snug text-foreground',
+                    'text-[0.9rem] leading-snug text-foreground',
                     bold.has(i) ? 'font-bold' : 'font-medium',
                   )}
                 >
                   {row[first.key] || '—'}
                 </p>
                 {middle.some((c) => row[c.key] && row[c.key] !== '—') ? (
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  <p className="mt-0.5 text-[0.76rem] text-muted-foreground">
                     {middle
                       .filter((c) => row[c.key] && row[c.key] !== '—')
                       .map((c) => `${c.label}: ${row[c.key]}`)
@@ -318,7 +315,7 @@ export function SectionCard({ section }: { section: BossReportSection }) {
               {last ? (
                 <span
                   className={cn(
-                    'shrink-0 text-[13px] tabular-nums text-foreground',
+                    'shrink-0 text-[0.9rem] tabular-nums text-foreground',
                     bold.has(i) ? 'font-bold' : 'font-semibold',
                   )}
                 >
@@ -330,11 +327,11 @@ export function SectionCard({ section }: { section: BossReportSection }) {
         </div>
       )}
       {section.totalRow && last ? (
-        <div className="flex items-center justify-between gap-3 border-t border-border bg-surface-2 px-4 py-3">
-          <span className="text-xs font-bold uppercase tracking-wide text-foreground">
+        <div className="flex items-center justify-between gap-3 border-t border-border bg-surface-2/60 px-4 py-3.5">
+          <span className="text-[0.9rem] font-bold text-foreground">
             {section.totalRow[first.key] || 'Toplam'}
           </span>
-          <span className={cn('text-sm font-bold tabular-nums', TONE_TEXT[section.tone])}>
+          <span className={cn('text-[1rem] font-bold tabular-nums', TONE_TEXT[section.tone])}>
             {section.totalRow[last.key] || '—'}
           </span>
         </div>
@@ -372,12 +369,12 @@ export function OptionSheet({
       type="button"
       onClick={() => onPick(v)}
       className={cn(
-        'flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm',
-        value === v ? 'bg-primary/15 font-semibold text-primary' : 'text-foreground active:bg-surface-2',
+        'flex min-h-[3.1rem] w-full items-center justify-between gap-3 rounded-xl px-3.5 text-left text-[0.92rem]',
+        value === v ? 'bg-primary/10 font-semibold text-primary' : 'text-foreground active:bg-surface-2',
       )}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {value === v ? <Check size={16} className="shrink-0" /> : null}
+      {value === v ? <Check size={18} className="shrink-0" /> : null}
     </button>
   )
   return (
@@ -389,7 +386,7 @@ export function OptionSheet({
         {!hideAll && !q ? row('', allLabel) : null}
         {filtered.map((o) => row(o.value, o.label))}
         {filtered.length === 0 ? (
-          <p className="py-6 text-center text-xs text-muted-foreground">Sonuç yok.</p>
+          <p className="py-6 text-center text-[0.82rem] text-muted-foreground">Sonuç yok.</p>
         ) : null}
       </div>
     </BossMBottomSheet>
@@ -421,10 +418,8 @@ export function SortSheet({
           type="button"
           onClick={() => onPick(null)}
           className={cn(
-            'flex min-h-12 items-center justify-between rounded-xl border px-3 text-left text-sm',
-            value == null
-              ? 'border-primary/50 bg-primary/15 font-semibold text-primary'
-              : 'border-border bg-card text-foreground',
+            'flex min-h-[3.1rem] items-center justify-between rounded-xl px-3.5 text-left text-[0.92rem]',
+            value == null ? 'bg-primary/10 font-semibold text-primary' : 'bg-surface-2 text-foreground',
           )}
         >
           Varsayılan sıra
@@ -432,7 +427,7 @@ export function SortSheet({
         </button>
         {columns.map((c) => (
           <div key={c.key} className="flex items-center gap-1.5">
-            <span className="min-w-0 flex-1 truncate px-1 text-sm font-medium text-foreground">
+            <span className="min-w-0 flex-1 truncate px-1 text-[0.92rem] font-medium text-foreground">
               {c.label}
             </span>
             {(['desc', 'asc'] as const).map((dir) => {
@@ -444,10 +439,10 @@ export function SortSheet({
                   type="button"
                   onClick={() => onPick({ key: c.key, dir })}
                   className={cn(
-                    'flex h-11 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-semibold',
+                    'flex h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[0.76rem] font-semibold',
                     active
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-card text-muted-foreground active:bg-surface-2',
+                      ? 'bg-foreground text-background'
+                      : 'bg-surface-2 text-ink-soft active:bg-surface-3',
                   )}
                 >
                   <Icon size={13} />
@@ -477,8 +472,8 @@ export function SearchField({
   return (
     <label
       className={cn(
-        'flex h-12 items-center gap-2.5 rounded-2xl border border-white/15 bg-white/[0.07] px-3.5',
-        'focus-within:border-primary focus-within:bg-white/[0.1]',
+        'flex h-12 items-center gap-2.5 rounded-2xl bg-surface-2 px-3.5 ring-primary/40',
+        'focus-within:bg-card focus-within:ring-2',
         className,
       )}
     >
@@ -493,14 +488,14 @@ export function SearchField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="min-w-0 flex-1 select-text bg-transparent text-[15px] text-foreground outline-none [-webkit-user-select:text] placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 select-text bg-transparent text-[0.95rem] text-foreground outline-none [-webkit-user-select:text] placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button
           type="button"
           aria-label="Aramayı temizle"
           onClick={() => onChange('')}
-          className="-mr-2 flex h-10 w-10 !min-h-10 !min-w-10 items-center justify-center rounded-full text-muted-foreground active:bg-white/10"
+          className="-mr-2 flex h-10 w-10 !min-h-10 !min-w-10 items-center justify-center rounded-full text-muted-foreground active:bg-surface-3"
         >
           <X size={16} />
         </button>
@@ -525,19 +520,19 @@ export function ToolChip({
   return (
     <span
       className={cn(
-        'flex h-9 shrink-0 items-center rounded-full border text-xs font-semibold',
-        active ? 'border-primary/50 bg-primary/15 text-primary' : 'border-border bg-card text-foreground',
+        'flex h-10 shrink-0 items-center rounded-full text-[0.82rem] font-semibold',
+        active ? 'bg-primary/10 text-primary' : 'bg-card text-ink-soft shadow-[var(--boss-shadow-card)]',
       )}
     >
       <button
         type="button"
         onClick={onClick}
         className={cn(
-          'flex h-full !min-h-0 !min-w-0 items-center gap-1.5 whitespace-nowrap pl-3',
-          active && onClear ? 'pr-1' : 'pr-3',
+          'flex h-full !min-h-0 !min-w-0 items-center gap-1.5 whitespace-nowrap pl-3.5',
+          active && onClear ? 'pr-1' : 'pr-3.5',
         )}
       >
-        {Icon ? <Icon size={13} /> : null}
+        {Icon ? <Icon size={15} /> : null}
         <span className="max-w-[9.5rem] truncate">{label}</span>
         {active && onClear ? null : <ChevronDown size={13} className="opacity-60" />}
       </button>

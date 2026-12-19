@@ -77,18 +77,18 @@ export function BossMSearchCreate({
   return (
     <div ref={wrapRef} className={cn('relative', className)}>
       {label ? (
-        <label className="mb-2 block px-0.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+        <label className="boss-eyebrow mb-1.5 block px-1">
           {label}
         </label>
       ) : null}
       <div
         className={cn(
-          'flex h-12 items-center gap-2 rounded-xl border bg-card/90 px-3 transition-all',
-          open ? 'border-primary/45 ring-2 ring-primary/25' : 'border-border',
+          'flex h-12 items-center gap-2.5 rounded-[0.85rem] bg-surface-2 px-3.5 transition-shadow',
+          open && 'ring-2 ring-primary/35',
           disabled && 'opacity-50',
         )}
       >
-        <Search size={15} className="shrink-0 text-muted-foreground" />
+        <Search size={17} className="shrink-0 text-muted-foreground" />
         <input
           type="text"
           disabled={disabled}
@@ -106,15 +106,15 @@ export function BossMSearchCreate({
             // Liste tıklaması için kısa gecikme
             window.setTimeout(() => setOpen(false), 160)
           }}
-          className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/50"
+          className="min-w-0 flex-1 bg-transparent text-[0.92rem] text-foreground outline-none placeholder:text-muted-foreground"
         />
         {selectedLabel && !open ? (
-          <Check size={14} className="shrink-0 text-primary" />
+          <Check size={17} className="shrink-0 text-primary" />
         ) : null}
       </div>
 
       {open && !disabled ? (
-        <div className="absolute left-0 right-0 z-40 mt-1 max-h-52 overflow-y-auto rounded-xl border border-border bg-[#0f1623] shadow-xl">
+        <div className="absolute left-0 right-0 z-40 mt-1.5 max-h-56 overflow-y-auto rounded-2xl bg-popover shadow-[var(--boss-shadow-float)] [&>*+*]:border-t [&>*+*]:border-border/70">
           {filtered.map((item) => (
             <button
               key={item.id}
@@ -126,14 +126,14 @@ export function BossMSearchCreate({
                 setOpen(false)
               }}
               className={cn(
-                'flex w-full items-center justify-between px-3 py-2.5 text-left text-sm transition-colors',
+                'flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-[0.92rem] transition-colors',
                 item.id === valueId
-                  ? 'bg-primary/15 text-primary'
+                  ? 'bg-primary/10 font-semibold text-primary'
                   : 'text-foreground active:bg-surface-2',
               )}
             >
               <span className="truncate">{item.label}</span>
-              {item.id === valueId ? <Check size={14} /> : null}
+              {item.id === valueId ? <Check size={17} className="shrink-0" /> : null}
             </button>
           ))}
 
@@ -143,15 +143,15 @@ export function BossMSearchCreate({
               disabled={creating}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => void handleCreate()}
-              className="flex w-full items-center gap-2 border-t border-border px-3 py-3 text-left text-sm font-medium text-emerald-300 active:bg-emerald-500/10"
+              className="flex w-full items-center gap-2 px-4 py-3 text-left text-[0.92rem] font-semibold text-primary active:bg-primary/10"
             >
-              <Plus size={16} />
+              <Plus size={18} />
               {creating ? 'Ekleniyor…' : `${createLabel}: ${query.trim()}`}
             </button>
           ) : null}
 
           {!filtered.length && !canCreate ? (
-            <p className="px-3 py-3 text-sm text-muted-foreground">{emptyHint}</p>
+            <p className="px-4 py-3 text-[0.86rem] text-muted-foreground">{emptyHint}</p>
           ) : null}
         </div>
       ) : null}

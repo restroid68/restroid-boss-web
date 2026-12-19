@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 
-/** Yazı boyutu drawer’a taşındı — eski rota yönlendirilir. */
+/** Yazı boyutu «Görünüm» ekranında — eski rota oraya yönlendirilir. */
 export default function BossMGorunumPage() {
   const router = useRouter()
   useEffect(() => {

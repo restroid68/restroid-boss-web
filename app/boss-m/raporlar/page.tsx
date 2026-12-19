@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -9,7 +8,6 @@ import {
   BarChart3,
   Boxes,
   CalendarDays,
-  ChevronRight,
   ClipboardList,
   Clock,
   CreditCard,
@@ -34,6 +32,7 @@ import {
   UtensilsCrossed,
   Wallet,
   Warehouse,
+  type LucideIcon,
 } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
@@ -55,11 +54,11 @@ import {
   type BossReportArea,
   type BossReportCatalog,
 } from '@/lib/boss-reports'
-import { cn } from '@/lib/utils'
+import { Bone, Card, ChipRow, ListGroup, ListRow, SectionTitle, type BossTone } from '@/components/boss/ui'
 
 const EMPTY: BossReportCatalog = { reports: [], unavailable: [] }
 
-const ICONS: Record<string, React.ElementType> = {
+const ICONS: Record<string, LucideIcon> = {
   'orders:summary': PieChart,
   'orders:daily': CalendarDays,
   'orders:product': UtensilsCrossed,
@@ -91,16 +90,17 @@ const ICONS: Record<string, React.ElementType> = {
   'stock:count_variance': ClipboardList,
 }
 
-const AREA_ICON: Record<BossReportArea, React.ElementType> = {
+const AREA_ICON: Record<BossReportArea, LucideIcon> = {
   orders: BarChart3,
   accounting: Wallet,
   stock: Boxes,
 }
 
-const AREA_TINT: Record<BossReportArea, string> = {
-  orders: 'bg-primary/12 text-primary',
-  accounting: 'bg-success/12 text-success',
-  stock: 'bg-warning/12 text-warning',
+const AREA_TONE: Record<BossReportArea | 'business', BossTone> = {
+  orders: 'primary',
+  accounting: 'good',
+  stock: 'warn',
+  business: 'info',
 }
 
 type Item = {
@@ -110,7 +110,7 @@ type Item = {
   hint: string
   area: BossReportArea | 'business'
   group: string
-  Icon: React.ElementType
+  Icon: LucideIcon
 }
 
 /** Sabit rapor kataloğu dışındaki işletme ekranları. */
@@ -118,7 +118,7 @@ const BUSINESS_ITEMS: Item[] = [
   {
     id: 'business:sahip',
     href: '/boss-m/raporlar/sahip',
-    title: 'Sahip raporu',
+    title: 'Aylık rapor',
     hint: 'Aylık ciro, maliyet, tahmini kâr ve kasa farkı',
     area: 'business',
     group: 'İşletme',
@@ -184,7 +184,10 @@ export default function BossMRaporlarPage() {
         title: r.name,
         hint: bossReportHint(r.area, r.key),
         area: r.area,
-        group: r.area === 'orders' ? r.group : `${BOSS_REPORT_AREA_LABEL[r.area]} · ${r.group}`,
+        group:
+          r.area === 'orders' || r.group === BOSS_REPORT_AREA_LABEL[r.area]
+            ? r.group
+            : `${BOSS_REPORT_AREA_LABEL[r.area]} · ${r.group}`,
         Icon: ICONS[id] ?? AREA_ICON[r.area],
       }
     })
@@ -225,16 +228,14 @@ export default function BossMRaporlarPage() {
   ]
 
   return (
-    <main className="flex flex-col gap-4 pb-10">
-      <BossMPageHeader title="Raporlar" showBack />
+    <main className="flex flex-col gap-4 pb-8">
+      <BossMPageHeader title="Raporlar" />
 
       <SearchField value={query} onChange={setQuery} placeholder="Rapor ara: ürün, personel, iptal…" className="mx-4" />
 
-      {range ? (
-        <div className="flex flex-col gap-1.5">
-          <p className="px-4 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Rapor dönemi
-          </p>
+      {range && !folded ? (
+        <div className="flex flex-col">
+          <SectionTitle>Raporlar bu dönemle açılır</SectionTitle>
           <BossMRangeBar
             value={range}
             onChange={(next) => {
@@ -246,108 +247,78 @@ export default function BossMRaporlarPage() {
       ) : null}
 
       {!folded && pinned.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <p className="flex items-center gap-1.5 px-4 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-            {favorites.length ? <Star size={11} className="text-warning" fill="currentColor" /> : null}
+        <section className="flex flex-col">
+          <SectionTitle
+            action={
+              favorites.length ? <Star size={13} className="mr-1 text-warning" fill="currentColor" /> : undefined
+            }
+          >
             {pinnedTitle}
-          </p>
-          <div className="grid grid-cols-2 gap-2 px-4">
+          </SectionTitle>
+          <div className="grid grid-cols-2 gap-2.5 px-4">
             {pinned.map((i) => (
-              <Link
-                key={i.id}
-                href={i.href}
-                className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3.5 active:scale-[0.98] transition-transform"
-              >
-                <span
-                  className={cn(
-                    'flex h-10 w-10 items-center justify-center rounded-xl',
-                    i.area === 'business' ? 'bg-info/12 text-info' : AREA_TINT[i.area],
-                  )}
-                >
-                  <i.Icon size={19} strokeWidth={1.7} />
+              <Card key={i.id} href={i.href} className="flex items-center gap-3 !p-3.5">
+                <PinnedIcon item={i} />
+                <span className="min-w-0 flex-1 text-[0.86rem] font-semibold leading-snug text-foreground">
+                  {i.title}
                 </span>
-                <span className="text-[13px] font-semibold leading-snug text-foreground">{i.title}</span>
-              </Link>
+              </Card>
             ))}
           </div>
         </section>
       ) : null}
 
-      <div className="flex gap-2 overflow-x-auto px-4">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            aria-pressed={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              'h-9 !min-h-9 shrink-0 rounded-full border px-4 text-xs font-semibold',
-              tab === t.id
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-card text-muted-foreground',
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {tabs.length > 2 ? <ChipRow options={tabs} value={tab} onChange={setTab} /> : null}
 
       {error && data.reports.length === 0 ? (
-        <div className="mx-4 flex items-start gap-3 rounded-2xl border border-danger/35 bg-danger/10 px-4 py-3.5">
-          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" />
+        <Card className="mx-4 flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.7rem] bg-danger/10 text-danger">
+            <AlertTriangle size={18} />
+          </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground">Rapor listesi alınamadı</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{error}</p>
+            <p className="text-[0.92rem] font-semibold text-foreground">Rapor listesi alınamadı</p>
+            <p className="mt-0.5 text-[0.76rem] text-muted-foreground">{error}</p>
           </div>
           <button
             type="button"
             onClick={() => void reload()}
-            className="h-10 !min-h-10 shrink-0 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-foreground"
+            className="h-10 !min-h-10 shrink-0 rounded-full bg-primary/10 px-4 text-[0.82rem] font-semibold text-primary active:bg-primary/20"
           >
             Tekrar dene
           </button>
-        </div>
+        </Card>
       ) : null}
 
       {loading && data.reports.length === 0 ? (
-        <div className="flex animate-pulse flex-col gap-2 px-4">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-16 rounded-2xl bg-surface-2" />
+        <div className="flex flex-col gap-2.5 px-4">
+          {[...Array(5)].map((_, i) => (
+            <Bone key={i} className="h-[3.6rem] !rounded-2xl" />
           ))}
         </div>
       ) : null}
 
       {grouped.map(([group, list]) => (
-        <section key={group} className="flex flex-col gap-2">
-          <p className="px-4 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-            {group} <span className="text-muted-foreground/60">· {list.length}</span>
-          </p>
-          <div className="mx-4 divide-y divide-border/60 overflow-hidden rounded-2xl border border-border bg-card">
+        <section key={group} className="flex flex-col">
+          <SectionTitle>{group}</SectionTitle>
+          <ListGroup className="mx-4">
             {list.map((i) => (
-              <Link key={i.id} href={i.href} className="flex items-center gap-3 px-3.5 py-3 active:bg-surface-2">
-                <span
-                  className={cn(
-                    'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
-                    i.area === 'business' ? 'bg-info/12 text-info' : AREA_TINT[i.area],
-                  )}
-                >
-                  <i.Icon size={18} strokeWidth={1.7} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+              <ListRow
+                key={i.id}
+                href={i.href}
+                icon={i.Icon}
+                iconTone={AREA_TONE[i.area]}
+                title={
+                  <span className="flex items-center gap-1.5">
                     <span className="truncate">{i.title}</span>
                     {favorites.includes(i.id) ? (
-                      <Star size={11} className="shrink-0 text-warning" fill="currentColor" />
+                      <Star size={12} className="shrink-0 text-warning" fill="currentColor" />
                     ) : null}
                   </span>
-                  {i.hint ? (
-                    <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{i.hint}</span>
-                  ) : null}
-                </span>
-                <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
-              </Link>
+                }
+                subtitle={i.hint || undefined}
+              />
             ))}
-          </div>
+          </ListGroup>
         </section>
       ))}
 
@@ -356,11 +327,31 @@ export default function BossMRaporlarPage() {
       ) : null}
 
       {!folded && data.unavailable.length > 0 && data.reports.length > 0 ? (
-        <p className="px-5 text-[11px] leading-relaxed text-muted-foreground">
-          {data.unavailable.map((a) => BOSS_REPORT_AREA_LABEL[a]).join(' ve ')} raporları bu işletmede açık değil
-          (modül lisansı veya yetki).
+        <p className="px-5 text-[0.76rem] leading-relaxed text-muted-foreground">
+          {data.unavailable.map((a) => BOSS_REPORT_AREA_LABEL[a]).join(' ve ')} raporları bu işletmede açık değil.
+          Açmak için Restroid destek ekibine yazabilirsiniz.
         </p>
       ) : null}
     </main>
+  )
+}
+
+const PINNED_TINT: Record<BossTone, string> = {
+  neutral: 'bg-surface-2 text-ink-soft',
+  primary: 'bg-primary/10 text-primary',
+  good: 'bg-success/10 text-success',
+  warn: 'bg-warning/12 text-warning',
+  bad: 'bg-danger/10 text-danger',
+  info: 'bg-info/10 text-info',
+}
+
+function PinnedIcon({ item }: { item: Item }) {
+  const Icon = item.Icon
+  return (
+    <span
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.7rem] ${PINNED_TINT[AREA_TONE[item.area]]}`}
+    >
+      <Icon size={18} strokeWidth={2} />
+    </span>
   )
 }

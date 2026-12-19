@@ -58,6 +58,14 @@ function errorFromCatch(e: unknown): string {
   return 'Network error'
 }
 
+/** Kullanıcıya teknik durum kodu gösterilmez. */
+function friendlyHttpError(status: number): string {
+  if (status === 401 || status === 403) return 'Oturum süresi dolmuş olabilir. Çıkış yapıp tekrar giriş yapın.'
+  if (status === 404) return 'Bu bilgi şu an alınamıyor.'
+  if (status >= 500) return 'Sunucuya şu an ulaşılamıyor. Biraz sonra tekrar deneyin.'
+  return 'İşlem tamamlanamadı. Tekrar deneyin.'
+}
+
 export async function bossFetch<T = unknown>(
   path: string,
   init?: BossFetchInit,
@@ -108,7 +116,7 @@ export async function bossFetch<T = unknown>(
       const rawErr =
         typeof data === 'object' && data && 'error' in data
           ? String((data as { error: unknown }).error)
-          : `HTTP ${res.status}`
+          : friendlyHttpError(res.status)
       // Boss uygulamasında token satılmaz: sunucunun «token yükleyin» çağrısı gösterilmez (App Store 3.1.3).
       const errMsg = rawErr.replace(/\s*Devam etmek için token yükleyin\.?/i, '').trim() || rawErr
       return { ok: false, status: res.status, data: null, error: errMsg }

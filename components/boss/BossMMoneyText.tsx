@@ -9,7 +9,7 @@ type Props = {
   currencyClassName?: string
 }
 
-/** Gösterim: tutar sağa, para birimi sağda pasif yuva. */
+/** Tutar gösterimi: para birimi rakama bitişik (₺1.240), Özet ekranıyla aynı. */
 export function BossMMoneyText({
   amount,
   currency = '₺',
@@ -18,16 +18,9 @@ export function BossMMoneyText({
   currencyClassName,
 }: Props) {
   return (
-    <span className={cn('inline-flex items-baseline justify-end gap-1 tabular-nums', className)}>
+    <span className={cn('inline-flex items-baseline justify-end tabular-nums', className)}>
+      <span className={cn('font-bold', currencyClassName)}>{currency}</span>
       <span className={cn('font-bold', amountClassName)}>{amount}</span>
-      <span
-        className={cn(
-          'text-[0.85em] font-semibold text-muted-foreground',
-          currencyClassName,
-        )}
-      >
-        {currency}
-      </span>
     </span>
   )
 }

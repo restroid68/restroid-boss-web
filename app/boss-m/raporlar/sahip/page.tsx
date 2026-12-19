@@ -1,247 +1,173 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import {
-  ChevronLeft, ChevronRight, TrendingUp, TrendingDown,
-  ShoppingBag, Package, Users, BarChart2, Scale, Clock,
-} from 'lucide-react'
+import { BarChart2, ChevronLeft, ChevronRight, Clock, Package, Scale, ShoppingBag, Users } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
+import {
+  Bone,
+  Card,
+  CardHead,
+  ListGroup,
+  ListRow,
+  MiniBars,
+  Pill,
+  SectionTitle,
+  TONE_TEXT,
+  type BossTone,
+} from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadSahipPage } from '@/lib/boss-page-data'
 import { cn } from '@/lib/utils'
 
-// ── KPI card ──────────────────────────────────────────────────────────────────
-function KpiCard({
-  label, value, sub, accent, delta,
+function Stat({
+  label,
+  value,
+  sub,
+  tone = 'neutral',
 }: {
   label: string
   value: string
   sub?: string
-  accent: string
-  delta?: string
+  tone?: BossTone
 }) {
-  const isPos = delta?.startsWith('+')
-  const isNeg = delta?.startsWith('-')
   return (
-    <div className="bg-card border border-border rounded-2xl p-4">
-      <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">{label}</p>
-      <p className={cn('text-2xl font-bold tabular-nums', accent)}>{value}</p>
-      {delta && (
-        <div className={cn(
-          'flex items-center gap-1 mt-1 text-xs font-semibold',
-          isPos ? 'text-success' : isNeg ? 'text-danger' : 'text-muted-foreground'
-        )}>
-          {isPos ? <TrendingUp size={12} strokeWidth={2.5} /> : isNeg ? <TrendingDown size={12} strokeWidth={2.5} /> : null}
-          {delta} geçen aya göre
-        </div>
-      )}
-      {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
-    </div>
+    <Card>
+      <p className="truncate text-[0.8rem] font-medium text-muted-foreground">{label}</p>
+      <p className={cn('mt-1 truncate text-[1.3rem] font-bold tracking-tight tabular-nums', TONE_TEXT[tone])}>
+        {value}
+      </p>
+      {sub ? <p className="mt-0.5 truncate text-[0.74rem] text-muted-foreground">{sub}</p> : null}
+    </Card>
   )
 }
 
-// ── Mini bar chart (SVG, pure decoration) ────────────────────────────────────
-function MiniBarChart({ values, color }: { values: number[]; color: string }) {
-  const max = Math.max(...values)
-  const W = 280; const H = 44; const BAR_W = 32; const GAP = 8
-  const totalW = values.length * BAR_W + (values.length - 1) * GAP
-  const offsetX = (W - totalW) / 2
-  return (
-    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="overflow-visible">
-      {values.map((v, i) => {
-        const barH = max > 0 ? Math.round((v / max) * (H - 4)) : 2
-        const x = offsetX + i * (BAR_W + GAP)
-        const y = H - barH
-        return (
-          <rect
-            key={i}
-            x={x} y={y} width={BAR_W} height={barH}
-            rx={5}
-            fill={color}
-            opacity={i === values.length - 1 ? 1 : 0.35}
-          />
-        )
-      })}
-    </svg>
-  )
-}
+const amountOf = (label: string) => parseInt(label.replace(/\D/g, ''), 10) || 0
+/** «Aralık 2026» → «Ara» */
+const shortMonth = (label: string) => label.trim().slice(0, 3)
 
-// ── Section stub card ─────────────────────────────────────────────────────────
-function SectionCard({
-  icon: Icon, title, detail, comingSoon, href,
-}: {
-  icon: React.ElementType
-  title: string
-  detail: string
-  comingSoon?: boolean
-  href?: string
-}) {
-  const inner = (
-    <>
-      <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-        <Icon size={18} className="text-primary" strokeWidth={1.6} />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-foreground">{title}</p>
-        <p className="text-xs text-muted-foreground mt-0.5">{detail}</p>
-      </div>
-      {comingSoon && (
-        <span className="text-[10px] font-semibold px-2 py-1 rounded-full bg-surface-2 border border-border text-muted-foreground shrink-0">
-          Yakında
-        </span>
-      )}
-    </>
-  )
-  const className = 'bg-card border border-border rounded-2xl px-4 py-4 flex items-center gap-4'
-  if (href) {
-    return (
-      <Link href={href} className={`${className} active:scale-[0.98] transition-transform`}>
-        {inner}
-      </Link>
-    )
-  }
-  return <div className={className}>{inner}</div>
-}
-
-// ── Page ──────────────────────────────────────────────────────────────────────
 export default function BossMSahipRaporPage() {
-  // Mock ay fallback'i yok — yalnızca API'den gelen dönemler
+  // Örnek ay yok — yalnızca sunucudan gelen dönemler
   const { data: page, loading } = useBossLoad(loadSahipPage, {
     months: [],
     source: 'mock',
   })
   const months = page.months
   const [monthIdx, setMonthIdx] = useState(0)
-  const data = months.length ? months[Math.min(monthIdx, months.length - 1)] : null
+  const idx = Math.min(monthIdx, Math.max(0, months.length - 1))
+  const data = months.length ? months[idx] : null
 
-  // Trend gerçek dönem verisinden (en yeni sona gelecek şekilde)
-  const ciroValues = [...months]
-    .reverse()
-    .map((r) => parseInt(r.ciro.replace(/\D/g, ''), 10))
+  // Eğilim: en eski solda, en yeni sağda
+  const chrono = [...months].reverse()
+  const ciroPoints = chrono.map((r) => ({ label: shortMonth(r.month), value: amountOf(r.ciro) }))
+  const karPoints = chrono.map((r) => ({ label: shortMonth(r.month), value: amountOf(r.karProxy) }))
 
-  const karValues = [...months]
-    .reverse()
-    .map((r) => parseInt(r.karProxy.replace(/\D/g, ''), 10))
+  // "+%2.9" → "+%2,9": ondalık ayırıcı virgül
+  const delta = data?.ciroDelta?.replace(/(\d)\.(\d)/, '$1,$2')
+  const deltaTone: BossTone = delta?.startsWith('+') ? 'good' : delta?.startsWith('-') ? 'bad' : 'neutral'
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col bg-transparent">
-      <BossMPageHeader title="Sahip Raporu" showBack />
+    <main className="flex flex-col gap-3 pb-8">
+      <BossMPageHeader title="Aylık rapor" subtitle="Ciro, maliyet ve tahmini kâr" showBack />
 
-      <div className="flex-1 overflow-y-auto overscroll-none px-4 boss-nested-scroll">
-        {loading ? (
-          <div className="flex flex-col gap-3 mt-1 animate-pulse">
-            <div className="h-10 bg-surface-2 rounded-xl" />
-            <div className="h-24 bg-surface-2 rounded-2xl" />
-            <div className="h-24 bg-surface-2 rounded-2xl" />
+      {loading && !data ? (
+        <div className="flex flex-col gap-2.5 px-4">
+          <Bone className="h-11 !rounded-full" />
+          <Bone className="h-32 !rounded-2xl" />
+          <div className="grid grid-cols-2 gap-2.5">
+            <Bone className="h-24 !rounded-2xl" />
+            <Bone className="h-24 !rounded-2xl" />
           </div>
-        ) : !data ? (
-          <BossMEmptyState
-            icon={BarChart2}
-            title="Rapor verisi yok"
-            description="Bu dönem için sahip raporu alınamadı."
-          />
-        ) : (
-          <>
-            {/* Month picker */}
-            <div className="flex items-center gap-3 mb-5 mt-1">
-              <button
-                onClick={() => setMonthIdx((v) => Math.min(v + 1, months.length - 1))}
-                disabled={monthIdx >= months.length - 1}
-                className="w-11 h-11 flex items-center justify-center rounded-xl bg-card border border-border text-muted-foreground disabled:opacity-30 active:bg-surface-2 transition-colors"
-              >
-                <ChevronLeft size={18} />
-              </button>
-              <p className="flex-1 text-center text-base font-bold text-foreground">{data.month}</p>
-              <button
-                onClick={() => setMonthIdx((v) => Math.max(v - 1, 0))}
-                disabled={monthIdx <= 0}
-                className="w-11 h-11 flex items-center justify-center rounded-xl bg-card border border-border text-muted-foreground disabled:opacity-30 active:bg-surface-2 transition-colors"
-              >
-                <ChevronRight size={18} />
-              </button>
-            </div>
+        </div>
+      ) : !data ? (
+        <BossMEmptyState icon={BarChart2} title="Rapor verisi yok" description="Bu dönem için aylık rapor alınamadı." />
+      ) : (
+        <>
+          {/* Ay seçici */}
+          <div className="flex items-center gap-2 px-4">
+            <button
+              type="button"
+              aria-label="Önceki ay"
+              onClick={() => setMonthIdx(Math.min(idx + 1, months.length - 1))}
+              disabled={idx >= months.length - 1}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--boss-shadow-card)] active:bg-surface-2 disabled:opacity-35"
+            >
+              <ChevronLeft size={20} />
+            </button>
+            <p className="flex-1 text-center text-[1.05rem] font-semibold text-foreground">{data.month}</p>
+            <button
+              type="button"
+              aria-label="Sonraki ay"
+              onClick={() => setMonthIdx(Math.max(idx - 1, 0))}
+              disabled={idx <= 0}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--boss-shadow-card)] active:bg-surface-2 disabled:opacity-35"
+            >
+              <ChevronRight size={20} />
+            </button>
+          </div>
 
-            {/* KPI stack */}
-            <section className="flex flex-col gap-3 mb-6">
-              <KpiCard
-                label="Aylık Ciro"
-                value={data.ciro}
-                delta={data.ciroDelta}
-                accent="text-foreground"
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <KpiCard
-                  label="Maliyet"
-                  value={data.maliyet}
-                  sub={`Oran: ${data.maliyetRatio}`}
-                  accent="text-warning"
-                />
-                <KpiCard
-                  label="Kâr (tahmini)"
-                  value={data.karProxy}
-                  accent="text-success"
-                />
+          <div className="px-4">
+            <Card href="/boss-m/raporlar/goruntule?alan=orders&rapor=summary">
+              <div className="flex items-center justify-between">
+                <p className="text-[0.8rem] font-medium text-muted-foreground">Aylık ciro</p>
+                <ChevronRight size={17} className="-mr-1 text-muted-foreground/70" />
               </div>
-              <KpiCard
-                label="Personel Gideri"
-                value={data.personelGider}
-                sub="Brüt maaş tahmini"
-                accent="text-info"
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <KpiCard
-                  label="Kasa açığı"
-                  value={data.kasaShortage}
-                  sub="Nakit vardiya"
-                  accent="text-danger"
-                />
-                <KpiCard
-                  label="Kasa fazlası"
-                  value={data.kasaSurplus}
-                  sub={`${data.closedShifts} kapalı vardiya`}
-                  accent="text-success"
-                />
-              </div>
-            </section>
-
-            {/* Trend charts — yalnızca birden çok gerçek dönem varsa */}
-            {months.length > 1 && (
-              <section className="mb-6">
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-3">
-                  Trend ({months.length} ay)
-                </p>
-                <div className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-5">
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-2">Ciro</p>
-                    <MiniBarChart values={ciroValues} color="hsl(var(--primary))" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-2">Kâr Tahmini</p>
-                    <MiniBarChart values={karValues} color="hsl(var(--success))" />
-                  </div>
-                </div>
-              </section>
-            )}
-
-            {/* Section list */}
-            <section>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-3">
-                Detay Bölümler
+              <p className="mt-1 text-[2.2rem] font-bold leading-tight tracking-tight tabular-nums text-foreground">
+                {data.ciro}
               </p>
-              <div className="flex flex-col gap-2">
-                <SectionCard icon={ShoppingBag} title="Satış özeti" detail="Kanal dağılımı, adisyon ortalaması, indirim ve ikram" href="/boss-m/raporlar/goruntule?alan=orders&rapor=summary" />
-                <SectionCard icon={BarChart2} title="Gelir / Gider" detail="Gelir ve gider kalemleri, dönem kârı" href="/boss-m/raporlar/goruntule?alan=accounting&rapor=income_expense" />
-                <SectionCard icon={Package} title="Ürün raporu" detail="Kategori bazında ürün satışları" href="/boss-m/raporlar/goruntule?alan=orders&rapor=product" />
-                <SectionCard icon={Users} title="Personel raporu" detail="Satış, ikram ve indirim karşılaştırması" href="/boss-m/raporlar/goruntule?alan=orders&rapor=personnel" />
-                <SectionCard icon={Scale} title="Nakit vardiya" detail="Kasa açığı, fazlası, teslim listesi" href="/boss-m/raporlar/vardiya" />
-                <SectionCard icon={Clock} title="Puantaj" detail="İşe giriş-çıkış saati (PIN)" href="/boss-m/personel/puantaj" />
-              </div>
-            </section>
-          </>
-        )}
-      </div>
+              {delta ? (
+                <p className="mt-1.5 flex items-center gap-1.5 text-[0.78rem] text-muted-foreground">
+                  <Pill tone={deltaTone}>{delta}</Pill>
+                  geçen aya göre
+                </p>
+              ) : null}
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 px-4">
+            <Stat label="Maliyet" value={data.maliyet} sub={/\d/.test(data.maliyetRatio) ? `Cironun %${data.maliyetRatio.replace('%', '').replace('.', ',')} kadarı` : undefined} />
+            <Stat label="Tahmini kâr" value={data.karProxy} tone="good" />
+            <Stat label="Personel gideri" value={data.personelGider} sub="Brüt maaş tahmini" />
+            <Stat label="Kapanan vardiya" value={String(data.closedShifts)} sub="Nakit teslimi" />
+            <Stat
+              label="Kasa açığı"
+              value={data.kasaShortage}
+              tone={amountOf(data.kasaShortage) > 0 ? 'bad' : 'neutral'}
+            />
+            <Stat
+              label="Kasa fazlası"
+              value={data.kasaSurplus}
+              tone={amountOf(data.kasaSurplus) > 0 ? 'warn' : 'neutral'}
+            />
+          </div>
+
+          {/* Eğilim — yalnızca birden çok gerçek dönem varsa */}
+          {months.length > 1 ? (
+            <div className="flex flex-col gap-2.5 px-4">
+              <Card>
+                <CardHead title="Ciro" hint={`Son ${months.length} ay`} />
+                <MiniBars points={ciroPoints} highlight={shortMonth(data.month)} />
+              </Card>
+              <Card>
+                <CardHead title="Tahmini kâr" hint={`Son ${months.length} ay`} />
+                <MiniBars points={karPoints} highlight={shortMonth(data.month)} />
+              </Card>
+            </div>
+          ) : null}
+
+          <section className="flex flex-col pt-1">
+            <SectionTitle>Ayrıntılı raporlar</SectionTitle>
+            <ListGroup className="mx-4">
+              <ListRow icon={ShoppingBag} title="Satış özeti" subtitle="Kanal dağılımı, adisyon ortalaması, indirim ve ikram" href="/boss-m/raporlar/goruntule?alan=orders&rapor=summary" />
+              <ListRow icon={BarChart2} iconTone="good" title="Gelir ve gider" subtitle="Gelir ve gider kalemleri, dönem kârı" href="/boss-m/raporlar/goruntule?alan=accounting&rapor=income_expense" />
+              <ListRow icon={Package} title="Ürün raporu" subtitle="Kategoriye göre ürün satışları" href="/boss-m/raporlar/goruntule?alan=orders&rapor=product" />
+              <ListRow icon={Users} title="Personel raporu" subtitle="Satış, ikram ve indirim karşılaştırması" href="/boss-m/raporlar/goruntule?alan=orders&rapor=personnel" />
+              <ListRow icon={Scale} iconTone="warn" title="Nakit vardiyalar" subtitle="Kasa açığı, fazlası ve teslim listesi" href="/boss-m/raporlar/vardiya" />
+              <ListRow icon={Clock} iconTone="info" title="Puantaj" subtitle="Personelin giriş çıkış saatleri" href="/boss-m/personel/puantaj" />
+            </ListGroup>
+          </section>
+        </>
+      )}
     </main>
   )
 }

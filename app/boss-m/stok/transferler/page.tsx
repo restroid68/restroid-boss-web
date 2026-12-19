@@ -1,57 +1,28 @@
 'use client'
 
 import { useState } from 'react'
-import {
-  ArrowRight,
-  Truck,
-  Clock,
-  CheckCircle2,
-  ArrowLeftRight,
-  Package,
-  CalendarDays,
-  StickyNote,
-} from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, CheckCircle2, Clock, Truck, type LucideIcon } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
+import { Bone, Card, Pill, Segmented, TONE_SOFT, type BossTone } from '@/components/boss/ui'
 import type { TransferStatus, StokTransfer, StokWarehouse } from '@/lib/boss-mock'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadTransfersPage } from '@/lib/boss-page-data'
 import { cn } from '@/lib/utils'
 
 function warehouseName(id: string, warehouses: StokWarehouse[]) {
-  return warehouses.find((w) => w.id === id)?.name ?? id
+  const hit = warehouses.find((w) => w.id === id)?.name
+  if (hit) return hit
+  // Sunucu depo adını doğrudan gönderebilir; iç kimlik gibi görünmüyorsa onu göster.
+  return id && id !== '—' && !/^[0-9a-f-]{16,}$/i.test(id) && !/^\d+$/.test(id) ? id : 'Depo'
 }
 
 const TAB_OPTIONS: TransferStatus[] = ['Bekleyen', 'Yolda', 'Tamamlanan']
 
-const STATUS_CONFIG: Record<TransferStatus, {
-  icon: React.ElementType
-  badge: string
-  cardBorder: string
-  iconBg: string
-  iconColor: string
-}> = {
-  Bekleyen: {
-    icon: Clock,
-    badge:      'bg-warning/10 text-warning border-warning/20',
-    cardBorder: 'border-warning/30',
-    iconBg:     'bg-warning/10',
-    iconColor:  'text-warning',
-  },
-  Yolda: {
-    icon: Truck,
-    badge:      'bg-info/10 text-info border-info/20',
-    cardBorder: 'border-info/30',
-    iconBg:     'bg-info/10',
-    iconColor:  'text-info',
-  },
-  Tamamlanan: {
-    icon: CheckCircle2,
-    badge:      'bg-success/10 text-success border-success/20',
-    cardBorder: 'border-border',
-    iconBg:     'bg-success/10',
-    iconColor:  'text-success',
-  },
+const STATUS_CONFIG: Record<TransferStatus, { icon: LucideIcon; tone: BossTone }> = {
+  Bekleyen: { icon: Clock, tone: 'warn' },
+  Yolda: { icon: Truck, tone: 'info' },
+  Tamamlanan: { icon: CheckCircle2, tone: 'good' },
 }
 
 // Sunucu tarafında onay API'si yok — durum salt okunur rozet olarak gösterilir
@@ -66,50 +37,29 @@ function TransferCard({
   const StatusIcon = cfg.icon
 
   return (
-    <div className={cn('bg-card border rounded-2xl px-4 py-4 flex flex-col gap-3', cfg.cardBorder)}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className={cn('flex items-center justify-center w-9 h-9 rounded-xl shrink-0', cfg.iconBg)}>
-            <StatusIcon size={16} className={cfg.iconColor} strokeWidth={1.7} />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-sm font-semibold text-foreground truncate">
-                {warehouseName(transfer.fromWarehouseId, warehouses)}
-              </span>
-              <ArrowRight size={12} className="text-muted-foreground shrink-0" />
-              <span className="text-sm font-semibold text-foreground truncate">
-                {warehouseName(transfer.toWarehouseId, warehouses)}
-              </span>
-            </div>
-            <p className="text-[10px] text-muted-foreground mt-0.5">#{transfer.id}</p>
-          </div>
-        </div>
-        <span className={cn(
-          'text-[10px] font-semibold px-2 py-1 rounded-full border shrink-0',
-          cfg.badge
-        )}>
-          {transfer.status}
+    <Card>
+      <div className="flex items-center gap-3.5">
+        <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.8rem]', TONE_SOFT[cfg.tone])}>
+          <StatusIcon size={21} strokeWidth={1.9} />
         </span>
-      </div>
-
-      <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
-        <div className="flex items-center gap-1.5">
-          <Package size={11} />
-          <span className="tabular-nums">{transfer.itemCount} kalem</span>
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-x-1.5 text-[0.98rem] font-semibold leading-snug text-foreground">
+            <span className="truncate">{warehouseName(transfer.fromWarehouseId, warehouses)}</span>
+            <ArrowRight size={15} className="shrink-0 text-muted-foreground" />
+            <span className="truncate">{warehouseName(transfer.toWarehouseId, warehouses)}</span>
+          </p>
+          <p className="mt-0.5 truncate text-[0.78rem] text-muted-foreground">
+            {[`${transfer.itemCount} kalem`, transfer.time].filter(Boolean).join(' · ')}
+          </p>
         </div>
-        <div className="flex items-center gap-1.5">
-          <CalendarDays size={11} />
-          <span>{transfer.time}</span>
-        </div>
-        {transfer.note && (
-          <div className="flex items-center gap-1.5 ml-auto">
-            <StickyNote size={11} />
-            <span className="truncate max-w-[100px]">{transfer.note}</span>
-          </div>
-        )}
+        <Pill tone={cfg.tone}>{transfer.status}</Pill>
       </div>
-    </div>
+      {transfer.note ? (
+        <p className="mt-3 rounded-[0.7rem] bg-surface-2 px-3 py-2 text-[0.8rem] leading-snug text-ink-soft">
+          {transfer.note}
+        </p>
+      ) : null}
+    </Card>
   )
 }
 
@@ -122,74 +72,39 @@ export default function BossMStokTransferlerPage() {
   const [activeTab, setActiveTab] = useState<TransferStatus>('Bekleyen')
 
   const counts: Record<TransferStatus, number> = {
-    Bekleyen:   data.transfers.filter((t) => t.status === 'Bekleyen').length,
-    Yolda:      data.transfers.filter((t) => t.status === 'Yolda').length,
+    Bekleyen: data.transfers.filter((t) => t.status === 'Bekleyen').length,
+    Yolda: data.transfers.filter((t) => t.status === 'Yolda').length,
     Tamamlanan: data.transfers.filter((t) => t.status === 'Tamamlanan').length,
   }
 
   const filtered = data.transfers.filter((t) => t.status === activeTab)
 
-  const tabColor: Record<TransferStatus, string> = {
-    Bekleyen:   'bg-warning/10 border-warning/40 text-warning',
-    Yolda:      'bg-info/10    border-info/40    text-info',
-    Tamamlanan: 'bg-success/10 border-success/40 text-success',
-  }
-  const badgeColor: Record<TransferStatus, string> = {
-    Bekleyen:   'bg-warning/20 text-warning',
-    Yolda:      'bg-info/20    text-info',
-    Tamamlanan: 'bg-success/20 text-success',
-  }
-
   return (
-    <main className="flex min-h-0 flex-1 flex-col bg-transparent overflow-hidden">
-      <BossMPageHeader title="Transferler" showBack />
+    <main className="flex flex-col gap-3.5 pb-4">
+      <BossMPageHeader title="Transferler" subtitle="Depolar arası mal hareketi" showBack />
 
-      <div className="flex gap-2 px-4 pb-4 overflow-x-auto">
-        {TAB_OPTIONS.map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-medium whitespace-nowrap transition-colors',
-              activeTab === tab ? tabColor[tab] : 'bg-card border-border text-muted-foreground'
-            )}
-          >
-            {tab}
-            <span className={cn(
-              'text-[10px] font-bold px-1.5 py-0.5 rounded-full',
-              activeTab === tab ? badgeColor[tab] : 'bg-surface-3 text-muted-foreground'
-            )}>
-              {counts[tab]}
-            </span>
-          </button>
-        ))}
-      </div>
+      <Segmented<TransferStatus>
+        className="mx-4"
+        value={activeTab}
+        onChange={setActiveTab}
+        options={TAB_OPTIONS.map((t) => ({ id: t, label: counts[t] > 0 ? `${t} (${counts[t]})` : t }))}
+      />
 
-      <div className="flex-1 overflow-y-auto overscroll-none px-4 boss-nested-scroll">
-        {loading ? (
-          <div className="flex flex-col gap-3 animate-pulse">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="h-32 bg-surface-2 rounded-2xl" />
-            ))}
-          </div>
-        ) : filtered.length === 0 ? (
-          <BossMEmptyState
-            icon={ArrowLeftRight}
-            title="Transfer bulunamadı"
-            description="Bu durumda kayıt yok."
-          />
-        ) : (
-          <div className="flex flex-col gap-3">
-            {filtered.map((transfer) => (
-              <TransferCard
-                key={transfer.id}
-                transfer={transfer}
-                warehouses={data.warehouses}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      {loading ? (
+        <div className="mx-4 flex flex-col gap-2.5">
+          {[...Array(3)].map((_, i) => (
+            <Bone key={i} className="h-[4.6rem] rounded-2xl" />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <BossMEmptyState icon={ArrowLeftRight} title="Transfer yok" description="Bu durumda kayıt bulunmuyor." />
+      ) : (
+        <div className="mx-4 flex flex-col gap-2.5">
+          {filtered.map((transfer) => (
+            <TransferCard key={transfer.id} transfer={transfer} warehouses={data.warehouses} />
+          ))}
+        </div>
+      )}
     </main>
   )
 }

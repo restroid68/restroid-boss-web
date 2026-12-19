@@ -1,17 +1,21 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Check, Palette } from 'lucide-react'
+import { ArrowUpRight, Check } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
+import { Card, SectionTitle, Segmented } from '@/components/boss/ui'
 import {
   applyAppearance,
+  FONT_SCALE_OPTIONS,
   loadAppearance,
   saveAppearance,
   THEME_PRESETS,
   type BossAppearance,
+  type FontScale,
   type ThemeAccent,
 } from '@/lib/boss-appearance'
 import { postToNative } from '@/lib/boss-bridge'
+import { bossHaptic } from '@/lib/boss-haptic'
 import { cn } from '@/lib/utils'
 
 export default function BossMTemaPage() {
@@ -21,81 +25,105 @@ export default function BossMTemaPage() {
     setPrefs(loadAppearance())
   }, [])
 
-  const setTheme = (themeAccent: ThemeAccent) => {
-    const next: BossAppearance = {
-      ...(prefs ?? loadAppearance()),
-      themeAccent,
-    }
+  const update = (patch: Partial<BossAppearance>) => {
+    const next: BossAppearance = { ...(prefs ?? loadAppearance()), ...patch }
     setPrefs(next)
     applyAppearance(next)
     saveAppearance(next)
     postToNative({ type: 'appearance', ...next })
   }
 
-  const current = prefs?.themeAccent ?? 'blue'
+  const accent: ThemeAccent = prefs?.themeAccent ?? 'blue'
+  const scale: FontScale = prefs?.fontScale ?? 'md'
+  const scaleHint = FONT_SCALE_OPTIONS.find((o) => o.id === scale)?.hintTr
 
   return (
-    <main className="flex flex-col gap-0 pb-8">
-      <BossMPageHeader title="Tema rengi" showBack />
+    <main className="flex flex-col gap-3.5 pb-4">
+      <BossMPageHeader title="Görünüm" showBack />
 
-      <section className="mx-4 mt-1 rounded-2xl border border-border bg-card overflow-hidden">
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
-            <Palette size={20} strokeWidth={1.7} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-foreground">Uygulama rengi</p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Üst çubuk, menü ve butonlar
+      <section>
+        <SectionTitle>Önizleme</SectionTitle>
+        <div className="mx-4 flex flex-col gap-2.5">
+          <div className="boss-hero rounded-2xl p-4">
+            <p className="text-[0.8rem] font-medium text-white/80">Net satış</p>
+            <p className="mt-1 text-[1.9rem] font-bold leading-none tracking-tight tabular-nums">₺73.350</p>
+            <p className="mt-2 inline-flex items-center gap-1 text-[0.76rem] font-semibold">
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-white/20 px-1.5 py-[0.14rem]">
+                <ArrowUpRight size={13} strokeWidth={2.6} />
+                %12,4
+              </span>
+              <span className="font-medium text-white/75">düne göre</span>
             </p>
           </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 p-4">
-          {THEME_PRESETS.map((preset) => {
-            const selected = current === preset.id
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => setTheme(preset.id)}
-                className={cn(
-                  'relative flex flex-col items-start gap-3 rounded-2xl border p-3.5 text-left transition-transform active:scale-[0.98]',
-                  selected
-                    ? 'border-primary bg-primary/10'
-                    : 'border-border bg-surface-2',
-                )}
-              >
-                <span
-                  className="h-10 w-10 rounded-xl shadow-inner ring-1 ring-white/10"
-                  style={{ backgroundColor: preset.swatch }}
-                />
-                <p className="text-sm font-semibold text-foreground">{preset.labelTr}</p>
-                {selected && (
-                  <span className="absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                    <Check size={12} strokeWidth={2.4} />
-                  </span>
-                )}
-              </button>
-            )
-          })}
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[0.92rem] font-medium text-foreground">Örnek satır</p>
+                <p className="mt-0.5 text-[0.76rem] text-muted-foreground">Yazılar bu boyutta görünür</p>
+              </div>
+              <span className="rounded-full bg-primary px-3.5 py-2 text-[0.8rem] font-semibold text-primary-foreground">
+                Düğme
+              </span>
+            </div>
+          </Card>
         </div>
       </section>
 
-      <div className="mx-4 mt-4 grid grid-cols-2 gap-2">
-        <div className="rounded-2xl border border-border bg-card px-3 py-3">
-          <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-            Günlük ciro
+      <section>
+        <SectionTitle>Yazı boyutu</SectionTitle>
+        <Card className="mx-4">
+          <Segmented<FontScale>
+            value={scale}
+            onChange={(id) => update({ fontScale: id })}
+            options={FONT_SCALE_OPTIONS.map((o) => ({ id: o.id, label: o.labelTr }))}
+          />
+          {scaleHint ? <p className="mt-2.5 text-[0.76rem] text-muted-foreground">{scaleHint}</p> : null}
+        </Card>
+      </section>
+
+      <section>
+        <SectionTitle>Vurgu rengi</SectionTitle>
+        <Card className="mx-4">
+          <div className="grid grid-cols-3 gap-x-2 gap-y-4">
+            {THEME_PRESETS.map((preset) => {
+              const selected = accent === preset.id
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    bossHaptic('selection')
+                    update({ themeAccent: preset.id })
+                  }}
+                  className="boss-press flex flex-col items-center gap-1.5"
+                >
+                  <span
+                    className={cn(
+                      'flex h-12 w-12 items-center justify-center rounded-full text-primary-foreground ring-offset-2 ring-offset-card',
+                      selected && 'ring-2 ring-foreground',
+                    )}
+                    style={{ backgroundColor: preset.swatch }}
+                  >
+                    {selected ? <Check size={20} strokeWidth={2.6} /> : null}
+                  </span>
+                  <span
+                    className={cn(
+                      'text-[0.8rem]',
+                      selected ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground',
+                    )}
+                  >
+                    {preset.labelTr}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-3.5 text-[0.76rem] text-muted-foreground">
+            Düğmeler, seçili sekme ve grafikler bu renkle çizilir.
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">₺0</p>
-        </div>
-        <div className="rounded-2xl border border-border bg-card px-3 py-3">
-          <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-            Açık masalar
-          </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-primary">0</p>
-        </div>
-      </div>
+        </Card>
+      </section>
     </main>
   )
 }

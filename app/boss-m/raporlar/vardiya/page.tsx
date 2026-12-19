@@ -1,9 +1,9 @@
 'use client'
 
-import Link from 'next/link'
-import { AlertTriangle, Scale, Wallet } from 'lucide-react'
+import { Scale, Wallet } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
+import { Bone, Card, ListGroup, ListRow, SectionTitle, TONE_TEXT, type BossTone } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadCashShiftsPage } from '@/lib/boss-page-data'
 import { formatMoneyTR } from '@/lib/boss-money'
@@ -18,17 +18,34 @@ function fmtDt(raw: string | null): string {
     month: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Europe/Istanbul',
   })
 }
 
 function money(n: number): string {
-  return `₺${formatMoneyTR(n, 2)}`
+  return `${n < 0 ? '-' : ''}₺${formatMoneyTR(Math.abs(n), 2)}`
 }
 
-function varianceClass(n: number): string {
-  if (Math.abs(n) < 0.009) return 'text-muted-foreground'
-  if (n < 0) return 'text-danger'
-  return 'text-warning'
+/** Açık kırmızı, fazla turuncu, fark yoksa nötr. */
+function varianceTone(n: number): BossTone {
+  if (Math.abs(n) < 0.009) return 'neutral'
+  return n < 0 ? 'bad' : 'warn'
+}
+
+function varianceWord(n: number): string {
+  if (Math.abs(n) < 0.009) return 'Fark yok'
+  return n < 0 ? 'Açık' : 'Fazla'
+}
+
+function Stat({ label, value, tone = 'neutral' }: { label: string; value: string; tone?: BossTone }) {
+  return (
+    <Card>
+      <p className="truncate text-[0.8rem] font-medium text-muted-foreground">{label}</p>
+      <p className={cn('mt-1 truncate text-[1.3rem] font-bold tracking-tight tabular-nums', TONE_TEXT[tone])}>
+        {value}
+      </p>
+    </Card>
+  )
 }
 
 export default function BossMNakitVardiyaPage() {
@@ -42,97 +59,73 @@ export default function BossMNakitVardiyaPage() {
   const s = data.summary
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col bg-transparent">
-      <BossMPageHeader title="Nakit vardiya" showBack />
+    <main className="flex flex-col gap-3 pb-8">
+      <BossMPageHeader title="Nakit vardiyalar" subtitle="Çekmece ve garson cüzdanı teslimleri" showBack />
 
-      <div className="flex-1 overflow-y-auto overscroll-none px-4 boss-nested-scroll">
-        <p className="text-xs text-muted-foreground leading-relaxed mb-4">
-          Çekmece veya garson cüzdanı teslimi. Puantaj (işe giriş saati) ve Z raporu değildir.
-        </p>
-
-        <div className="grid grid-cols-2 gap-2 mb-4">
-          <div className="bg-card border border-danger/25 rounded-2xl p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">
-              Kasa açığı
-            </p>
-            <p className="text-lg font-bold tabular-nums text-danger">{money(s.shortageAmount)}</p>
-          </div>
-          <div className="bg-card border border-success/25 rounded-2xl p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">
-              Kasa fazlası
-            </p>
-            <p className="text-lg font-bold tabular-nums text-success">{money(s.surplusAmount)}</p>
-          </div>
-          <div className="bg-card border border-border rounded-2xl p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">
-              Net fark
-            </p>
-            <p className={cn('text-lg font-bold tabular-nums', varianceClass(s.netVariance))}>
-              {money(s.netVariance)}
-            </p>
-          </div>
-          <div className="bg-card border border-border rounded-2xl p-3.5">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-1">
-              Kapalı vardiya
-            </p>
-            <p className="text-lg font-bold tabular-nums text-foreground">{s.closedCount}</p>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="space-y-2 animate-pulse">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-16 bg-surface-2 rounded-2xl" />
-            ))}
-          </div>
-        ) : data.items.length === 0 ? (
-          <BossMEmptyState
-            icon={Scale}
-            title="Vardiya kaydı yok"
-            description="Bu dönemde kapanmış nakit teslimi görünmüyor."
-          />
-        ) : (
-          <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
-            {data.items.map((row) => (
-              <div key={row.id} className="px-4 py-3.5">
-                <div className="flex items-center gap-2">
-                  <Wallet size={14} className="text-muted-foreground shrink-0" />
-                  <p className="text-sm font-semibold text-foreground truncate">
-                    #{row.seq} · {row.personnelName}
-                  </p>
-                  <span className="text-[10px] text-muted-foreground border border-border px-1.5 py-0.5 rounded-full">
-                    {row.mode === 'wallet' ? 'Cüzdan' : 'Havuz kasa'}
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-3 mt-1">
-                  <p className="text-[10px] text-muted-foreground">
-                    {fmtDt(row.startedAt)}
-                    {row.closedAt ? ` → ${fmtDt(row.closedAt)}` : ' · açık'}
-                  </p>
-                  <p className={cn('text-sm font-bold tabular-nums', varianceClass(row.varianceAmount))}>
-                    {money(row.varianceAmount)}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="flex items-start gap-3 px-4 py-3.5 bg-surface-2 border border-border rounded-2xl mt-4">
-          <AlertTriangle size={14} className="text-warning mt-0.5 shrink-0" />
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Çalışma saati için{' '}
-            <Link href="/boss-m/personel/puantaj" className="text-foreground font-medium underline-offset-2 underline">
-              Puantaj
-            </Link>
-            . Gün sonu fişi için{' '}
-            <Link href="/boss-m/raporlar/z" className="text-foreground font-medium underline-offset-2 underline">
-              Z raporları
-            </Link>
-            .
+      <div className="px-4">
+        <Card>
+          <p className="text-[0.8rem] font-medium text-muted-foreground">Net fark</p>
+          <p
+            className={cn(
+              'mt-1 text-[2rem] font-bold leading-tight tracking-tight tabular-nums',
+              TONE_TEXT[varianceTone(s.netVariance)],
+            )}
+          >
+            {money(s.netVariance)}
           </p>
-        </div>
+          <p className="mt-1 text-[0.8rem] text-muted-foreground">{s.closedCount} kapanmış vardiya</p>
+        </Card>
       </div>
+
+      <div className="grid grid-cols-2 gap-2.5 px-4">
+        <Stat label="Kasa açığı" value={money(s.shortageAmount)} tone={s.shortageAmount > 0.009 ? 'bad' : 'neutral'} />
+        <Stat label="Kasa fazlası" value={money(s.surplusAmount)} tone={s.surplusAmount > 0.009 ? 'warn' : 'neutral'} />
+      </div>
+
+      {loading && data.items.length === 0 ? (
+        <div className="flex flex-col gap-2.5 px-4">
+          {[...Array(4)].map((_, i) => (
+            <Bone key={i} className="h-[3.8rem] !rounded-2xl" />
+          ))}
+        </div>
+      ) : data.items.length === 0 ? (
+        <BossMEmptyState
+          icon={Scale}
+          title="Vardiya kaydı yok"
+          description="Bu dönemde kapanmış nakit teslimi görünmüyor."
+        />
+      ) : (
+        <section className="flex flex-col">
+          <SectionTitle>Vardiyalar</SectionTitle>
+          <ListGroup className="mx-4">
+            {data.items.map((row) => {
+              const tone = varianceTone(row.varianceAmount)
+              return (
+                <ListRow
+                  key={row.id}
+                  icon={Wallet}
+                  iconTone={tone === 'neutral' ? 'primary' : tone}
+                  title={row.personnelName}
+                  subtitle={`${row.mode === 'wallet' ? 'Garson cüzdanı' : 'Ortak kasa'} · ${fmtDt(row.startedAt)}${
+                    row.closedAt ? ` – ${fmtDt(row.closedAt)}` : ' · açık'
+                  }`}
+                  value={money(row.varianceAmount)}
+                  valueTone={tone}
+                  valueSub={varianceWord(row.varianceAmount)}
+                />
+              )
+            })}
+          </ListGroup>
+        </section>
+      )}
+
+      <section className="flex flex-col pt-1">
+        <SectionTitle>İlgili</SectionTitle>
+        <ListGroup className="mx-4">
+          <ListRow title="Z raporları" subtitle="Gün sonu kasa kapanış fişleri" href="/boss-m/raporlar/z" />
+          <ListRow title="Puantaj" subtitle="Personelin giriş çıkış saatleri" href="/boss-m/personel/puantaj" />
+        </ListGroup>
+      </section>
     </main>
   )
 }

@@ -7,16 +7,18 @@ import {
   ArrowUpCircle,
   Receipt,
   ArrowLeftRight,
+  Check,
   CheckCircle2,
   Wallet,
   Building2,
   CreditCard,
   Plus,
+  type LucideIcon,
 } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMMoneyInput } from '@/components/boss/BossMMoneyInput'
-import { BossMMoneyText } from '@/components/boss/BossMMoneyText'
 import { BossMSearchCreate } from '@/components/boss/BossMSearchCreate'
+import { ListGroup, ListRow, SectionTitle, TONE_SOFT, type BossTone } from '@/components/boss/ui'
 import { HAREKET_TYPES } from '@/lib/boss-mock'
 import type { HareketType } from '@/lib/boss-mock'
 import { useBossLoad } from '@/hooks/use-boss-load'
@@ -32,16 +34,14 @@ import {
   type ExpenseCategoryOption,
 } from '@/lib/boss-page-data'
 import { parseMoneyTR } from '@/lib/boss-money'
+import { bossHaptic } from '@/lib/boss-haptic'
 import { cn } from '@/lib/utils'
 
-const TYPE_META: Record<
-  HareketType,
-  { icon: React.ElementType; accent: string; ring: string; bg: string }
-> = {
-  giris: { icon: ArrowDownCircle, accent: 'text-success', ring: 'ring-success/40', bg: 'bg-success/10' },
-  cikis: { icon: ArrowUpCircle, accent: 'text-danger', ring: 'ring-danger/40', bg: 'bg-danger/10' },
-  gider: { icon: Receipt, accent: 'text-warning', ring: 'ring-warning/40', bg: 'bg-warning/10' },
-  transfer: { icon: ArrowLeftRight, accent: 'text-info', ring: 'ring-info/40', bg: 'bg-info/10' },
+const TYPE_META: Record<HareketType, { icon: LucideIcon; tone: BossTone; accent: string; title: string; hint: string }> = {
+  giris: { icon: ArrowDownCircle, tone: 'good', accent: 'text-success', title: 'Para girişi', hint: 'Kasaya veya hesaba giren para' },
+  cikis: { icon: ArrowUpCircle, tone: 'bad', accent: 'text-danger', title: 'Para çıkışı', hint: 'Kasadan veya hesaptan çıkan para' },
+  gider: { icon: Receipt, tone: 'warn', accent: 'text-warning', title: 'Gider', hint: 'İşletme gideri; kategoriyle kaydedilir' },
+  transfer: { icon: ArrowLeftRight, tone: 'info', accent: 'text-info', title: 'Transfer', hint: 'Bir hesaptan diğerine aktarım' },
 }
 
 const ACC_ICON = {
@@ -172,21 +172,37 @@ export default function BossMHareketPage() {
     return { id: res.account.id, label: res.account.name }
   }
 
+  const accountRows = (selected: string, onPick: (id: string) => void, exclude?: string) =>
+    accounts
+      .filter((a) => a.id !== exclude)
+      .map((acc) => {
+        const active = selected === acc.id
+        return (
+          <ListRow
+            key={acc.id}
+            icon={ACC_ICON[acc.type] ?? Wallet}
+            iconTone={active ? 'primary' : 'neutral'}
+            title={acc.name}
+            subtitle={`Bakiye ${acc.currency || '₺'}${acc.balance}`}
+            value={active ? <Check size={20} strokeWidth={2.6} className="text-primary" /> : undefined}
+            chevron={false}
+            onClick={() => onPick(acc.id)}
+          />
+        )
+      })
+
   return (
     <main
-      className="flex min-h-0 flex-1 flex-col bg-transparent"
+      className="flex min-h-0 flex-1 flex-col"
       style={{ paddingBottom: keyboardOpen ? Math.max(keyboardInset - 24, 8) : 0 }}
     >
-      <BossMPageHeader title="Nakit Hareket" showBack />
+      <BossMPageHeader title="Gelir / gider ekle" showBack />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-none px-4 pb-4 pt-1">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-none pb-4 pt-1">
         {/* İşlem türü — klavye açıkken gizli */}
         {!keyboardOpen && (
-          <section>
-            <label className="mb-2 block px-0.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-              İşlem Türü
-            </label>
-            <div className="grid grid-cols-4 gap-2">
+          <section className="px-4">
+            <div className="grid grid-cols-4 gap-2 rounded-2xl bg-card p-2">
               {HAREKET_TYPES.map((t) => {
                 const m = TYPE_META[t.key]
                 const Ico = m.icon
@@ -195,100 +211,65 @@ export default function BossMHareketPage() {
                   <button
                     key={t.key}
                     type="button"
-                    onClick={() => setType(t.key)}
+                    aria-pressed={active}
+                    onClick={() => {
+                      bossHaptic('selection')
+                      setType(t.key)
+                    }}
                     className={cn(
-                      'flex flex-col items-center gap-1.5 rounded-xl border py-3 transition-all',
-                      active
-                        ? `${m.bg} border-transparent ring-2 ${m.ring}`
-                        : 'border-border bg-card/90',
+                      'flex flex-col items-center gap-1.5 rounded-xl py-2.5 transition-colors',
+                      active ? TONE_SOFT[m.tone] : 'text-muted-foreground',
                     )}
                   >
-                    <Ico
-                      size={20}
-                      strokeWidth={1.8}
-                      className={active ? m.accent : 'text-muted-foreground'}
-                    />
-                    <span
-                      className={cn(
-                        'text-[11px] font-semibold leading-none',
-                        active ? m.accent : 'text-muted-foreground',
-                      )}
-                    >
-                      {t.label}
-                    </span>
+                    <Ico size={24} strokeWidth={2} />
+                    <span className="text-[0.76rem] font-semibold leading-none">{t.label}</span>
                   </button>
                 )
               })}
             </div>
+            <p className="mt-2 px-1 text-[0.8rem] text-muted-foreground">{meta.hint}</p>
           </section>
         )}
 
-        {/* Hesap — yatay kartlar; klavye açıkken gizli */}
+        <section className={cn('px-4', keyboardOpen && 'sticky top-0 z-10 bg-background/95 py-2 backdrop-blur-sm')}>
+          <label htmlFor="hareket-tutar" className="boss-eyebrow mb-1.5 block px-1">
+            Tutar
+          </label>
+          <BossMMoneyInput
+            id="hareket-tutar"
+            value={rawAmount}
+            onChange={setRawAmount}
+            accentClassName={rawAmount ? meta.accent : undefined}
+          />
+        </section>
+
+        {/* Hesap — klavye açıkken gizli */}
         {!keyboardOpen && (
           <section>
-            <div className="mb-2 flex items-center justify-between px-0.5">
-              <label className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-                Hesap
-              </label>
-            </div>
-            {loading ? (
-              <div className="flex gap-2 overflow-x-auto">
-                {[0, 1].map((i) => (
-                  <div key={i} className="h-16 w-36 shrink-0 animate-pulse rounded-xl bg-surface-2" />
-                ))}
-              </div>
-            ) : (
-              <div className="flex gap-2 overflow-x-auto pb-0.5">
-                {accounts.map((acc) => {
-                  const active = accountId === acc.id
-                  const AccIcon = ACC_ICON[acc.type] ?? Wallet
-                  return (
-                    <button
-                      key={acc.id}
-                      type="button"
-                      onClick={() => setAccountId(acc.id)}
-                      className={cn(
-                        'flex min-w-[8.5rem] shrink-0 flex-col gap-1 rounded-xl border px-3 py-2.5 text-left transition-all',
-                        active
-                          ? 'border-primary/40 bg-primary/12 ring-1 ring-primary/30'
-                          : 'border-border bg-card/90',
-                      )}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <AccIcon
-                          size={14}
-                          className={active ? 'text-primary' : 'text-muted-foreground'}
-                        />
-                        <span
-                          className={cn(
-                            'truncate text-xs font-semibold',
-                            active ? 'text-primary' : 'text-foreground',
-                          )}
-                        >
-                          {acc.name}
-                        </span>
-                      </div>
-                      <BossMMoneyText
-                        amount={acc.balance}
-                        currency={acc.currency || '₺'}
-                        className="w-full justify-end text-[11px]"
-                        amountClassName="font-medium text-muted-foreground"
-                      />
-                    </button>
-                  )
-                })}
+            <SectionTitle
+              action={
                 <button
                   type="button"
                   onClick={() => setShowNewAccount((v) => !v)}
-                  className="flex min-w-[5.5rem] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-primary/35 bg-primary/5 px-3 py-2.5 text-primary"
+                  className="!min-h-0 text-[0.8rem] font-semibold text-primary"
                 >
-                  <Plus size={18} />
-                  <span className="text-[11px] font-semibold">Ekle</span>
+                  {showNewAccount ? 'Vazgeç' : 'Hesap ekle'}
                 </button>
+              }
+            >
+              {isTransfer ? 'Hangi hesaptan' : 'Hesap'}
+            </SectionTitle>
+            {loading ? (
+              <div className="mx-4 h-28 rounded-2xl boss-skeleton" />
+            ) : accounts.length === 0 ? (
+              <div className="mx-4 rounded-2xl bg-card px-4 py-5 text-center text-[0.86rem] text-muted-foreground">
+                Henüz hesap yok. Sağ üstten «Hesap ekle»ye basın.
               </div>
+            ) : (
+              <ListGroup className="mx-4">{accountRows(accountId, setAccountId)}</ListGroup>
             )}
             {showNewAccount ? (
-              <div className="mt-2">
+              <div className="mt-3 px-4">
                 <BossMSearchCreate
                   items={accounts.map((a) => ({ id: a.id, label: a.name }))}
                   valueId=""
@@ -303,7 +284,7 @@ export default function BossMHareketPage() {
                     return created
                   }}
                   createLabel="Hesap ekle"
-                  emptyHint="Ad yazıp Yeni ekle"
+                  emptyHint="Adını yazıp «Yeni ekle»ye basın"
                 />
               </div>
             ) : null}
@@ -312,42 +293,25 @@ export default function BossMHareketPage() {
 
         {isTransfer && !keyboardOpen && !loading && (
           <section>
-            <label className="mb-2 block px-0.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-              Hedef Hesap
-            </label>
-            <div className="flex gap-2 overflow-x-auto pb-0.5">
-              {accounts
-                .filter((a) => a.id !== accountId)
-                .map((acc) => {
-                  const active = targetId === acc.id
-                  return (
-                    <button
-                      key={acc.id}
-                      type="button"
-                      onClick={() => setTargetId(acc.id)}
-                      className={cn(
-                        'min-w-[8.5rem] shrink-0 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all',
-                        active
-                          ? 'border-info/40 bg-info/12 text-info ring-1 ring-info/30'
-                          : 'border-border bg-card/90 text-foreground',
-                      )}
-                    >
-                      {acc.name}
-                    </button>
-                  )
-                })}
-            </div>
+            <SectionTitle>Hangi hesaba</SectionTitle>
+            {accounts.length < 2 ? (
+              <div className="mx-4 rounded-2xl bg-card px-4 py-5 text-center text-[0.86rem] text-muted-foreground">
+                Transfer için en az iki hesap gerekir.
+              </div>
+            ) : (
+              <ListGroup className="mx-4">{accountRows(targetId, setTargetId, accountId)}</ListGroup>
+            )}
           </section>
         )}
 
         {isExpense && !keyboardOpen && (
-          <section className="space-y-3">
+          <section className="flex flex-col gap-3 px-4">
             <BossMSearchCreate
               label="Gider kategorisi"
               items={catItems}
               valueId={catId}
               valueLabel={catLabel}
-              placeholder="Kategori ara veya kök ekle"
+              placeholder="Kategori ara veya yenisini ekle"
               onSelect={(item) => {
                 setCatId(item.id)
                 setCatLabel(item.label)
@@ -370,8 +334,8 @@ export default function BossMHareketPage() {
                 <input
                   value={childDraft}
                   onChange={(e) => setChildDraft(e.target.value)}
-                  placeholder="Alt kategori adı"
-                  className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-card/90 px-3 text-sm text-foreground placeholder:text-muted-foreground"
+                  placeholder="Alt kategori adı (isteğe bağlı)"
+                  className="h-12 min-w-0 flex-1 rounded-xl bg-card px-3.5 text-[0.92rem] text-foreground outline-none ring-1 ring-border placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/45"
                 />
                 <button
                   type="button"
@@ -399,79 +363,64 @@ export default function BossMHareketPage() {
                       setChildDraft('')
                     })()
                   }}
-                  className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-3 text-sm font-semibold text-primary disabled:opacity-40"
+                  className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-xl bg-primary/10 px-3.5 text-[0.88rem] font-semibold text-primary disabled:opacity-40"
                 >
-                  <Plus size={16} />
-                  Alt ekle
+                  <Plus size={17} />
+                  Ekle
                 </button>
               </div>
             ) : null}
           </section>
         )}
 
-        <section className={cn(keyboardOpen && 'sticky top-0 z-10 -mx-1 bg-background/95 px-1 py-2 backdrop-blur-sm')}>
-          <label className="mb-2 block px-0.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Tutar
-          </label>
-          <BossMMoneyInput
-            value={rawAmount}
-            onChange={setRawAmount}
-            accentClassName={rawAmount ? meta.accent : undefined}
-          />
-        </section>
-
         {!keyboardOpen && (
-          <section>
-            <label className="mb-2 block px-0.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <section className="px-4">
+            <label htmlFor="hareket-not" className="boss-eyebrow mb-1.5 block px-1">
               Not
             </label>
             <textarea
+              id="hareket-not"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Açıklama"
+              placeholder="Açıklama (isteğe bağlı)"
               rows={2}
-              className="w-full resize-none rounded-xl border border-border bg-card/90 px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-primary/40"
+              className="w-full resize-none rounded-2xl bg-card px-4 py-3 text-[0.92rem] text-foreground outline-none ring-1 ring-border placeholder:text-muted-foreground/70 focus:ring-2 focus:ring-primary/45"
             />
           </section>
         )}
 
         {saveError && (
-          <p className="text-sm text-danger" role="alert">
+          <p className="mx-4 rounded-xl bg-danger/10 px-3.5 py-2.5 text-[0.86rem] text-danger" role="alert">
             {saveError}
           </p>
         )}
       </div>
 
-      <div
-        className={cn(
-          'border-t border-border bg-background/85 px-4 pt-3 backdrop-blur-sm',
-          keyboardOpen ? 'pb-3' : 'pb-8',
-        )}
-      >
+      <div className={cn('bg-background/90 px-4 pt-2.5 backdrop-blur-xl', keyboardOpen ? 'pb-3' : 'pb-5')}>
         <button
           type="button"
           onClick={() => void handleSave()}
           disabled={!canSave}
           className={cn(
-            'flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl text-[15px] font-semibold transition-all',
+            'flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl text-[1rem] font-semibold transition-colors',
             saved
               ? 'bg-success text-success-foreground'
               : canSave
-                ? `${meta.bg} ${meta.accent} ring-2 ${meta.ring} active:scale-[0.98]`
+                ? 'boss-press bg-primary text-primary-foreground'
                 : 'cursor-not-allowed bg-surface-2 text-muted-foreground',
           )}
         >
           {saved ? (
             <>
-              <CheckCircle2 size={20} />
+              <CheckCircle2 size={21} />
               Kaydedildi
             </>
           ) : saving ? (
             'Kaydediliyor…'
           ) : (
             <>
-              <TypeIcon size={20} strokeWidth={1.8} />
-              {HAREKET_TYPES.find((t) => t.key === type)?.label} Kaydet
+              <TypeIcon size={21} strokeWidth={2} />
+              {meta.title} kaydet
             </>
           )}
         </button>

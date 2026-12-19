@@ -2,27 +2,27 @@
 
 import { ShoppingBag } from 'lucide-react'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
-import { BossMMoneyText } from '@/components/boss/BossMMoneyText'
+import { Bone, ListGroup, ListRow, Pill, type BossTone } from '@/components/boss/ui'
 import type { BossOrderRow } from '@/lib/boss-page-data'
 import { formatMoneyTR } from '@/lib/boss-money'
 import { bossOrderStatusTone, type BossOrderStatusTone } from '@/lib/boss-online-platform'
 import { cn } from '@/lib/utils'
 
-const STATUS_TONE: Record<BossOrderStatusTone, string> = {
-  new: 'text-emerald-400',
-  prep: 'text-amber-400',
-  ready: 'text-cyan-400',
-  ship: 'text-violet-400',
-  done: 'text-muted-foreground',
-  cancel: 'text-rose-400',
-  muted: 'text-muted-foreground',
+const STATUS_TONE: Record<BossOrderStatusTone, BossTone> = {
+  new: 'good',
+  prep: 'warn',
+  ready: 'info',
+  ship: 'primary',
+  done: 'neutral',
+  cancel: 'bad',
+  muted: 'neutral',
 }
 
 function PlatformMark({ order }: { order: BossOrderRow }) {
   if (order.logoSrc) {
     return (
       <span
-        className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white"
+        className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[0.8rem] bg-surface-2"
         aria-hidden
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -31,8 +31,8 @@ function PlatformMark({ order }: { order: BossOrderRow }) {
     )
   }
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-      <ShoppingBag size={18} strokeWidth={1.7} />
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.8rem] bg-primary/10 text-primary">
+      <ShoppingBag size={20} strokeWidth={1.9} />
     </span>
   )
 }
@@ -48,9 +48,9 @@ export function BossMOrdersList({
 }) {
   if (loading) {
     return (
-      <div className="flex flex-col gap-2 px-4 animate-pulse">
+      <div className="mx-4 flex flex-col gap-2.5">
         {[...Array(5)].map((_, i) => (
-          <div key={i} className="h-[4.5rem] rounded-2xl bg-surface-2" />
+          <Bone key={i} className="h-[4.2rem] rounded-2xl" />
         ))}
       </div>
     )
@@ -67,41 +67,25 @@ export function BossMOrdersList({
   }
 
   return (
-    <div className="mx-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+    <ListGroup className="mx-4">
       {orders.map((o) => {
         const tone = bossOrderStatusTone(o.statusKey || o.status)
         const settled = tone === 'done' || tone === 'cancel'
+        const who = o.customer !== '—' ? o.customer : o.platform
         return (
-          <div
-            key={o.id}
-            className={cn('flex items-center gap-3 px-3 py-3.5', settled && 'opacity-70')}
-            aria-label={`${o.platform} ${o.title} ${o.status}`}
-          >
-            <PlatformMark order={o} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <p className="truncate text-sm font-semibold text-foreground">{o.title}</p>
-                {o.serviceLabel ? (
-                  <span className="shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                    {o.serviceLabel}
-                  </span>
-                ) : null}
-              </div>
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                {o.customer !== '—' ? o.customer : o.platform}
-                {o.time !== '—' ? ` · ${o.time}` : ''}
-              </p>
-            </div>
-            <div className="shrink-0 text-right">
-              <BossMMoneyText
-                amount={formatMoneyTR(o.amount, 2)}
-                amountClassName="text-sm"
-              />
-              <p className={cn('mt-0.5 text-[10px] font-semibold', STATUS_TONE[tone])}>{o.status}</p>
-            </div>
+          <div key={o.id} aria-label={`${o.platform} ${o.title} ${o.status}`} className={cn(settled && 'opacity-65')}>
+            <ListRow
+              leading={<PlatformMark order={o} />}
+              title={o.title}
+              subtitle={[who, o.serviceLabel !== who ? o.serviceLabel : null, o.time !== '—' ? o.time : null]
+                .filter(Boolean)
+                .join(' · ')}
+              value={`₺${formatMoneyTR(o.amount, o.amount % 1 === 0 ? 0 : 2)}`}
+              valueSub={<Pill tone={STATUS_TONE[tone]} className="mt-1">{o.status}</Pill>}
+            />
           </div>
         )
       })}
-    </div>
+    </ListGroup>
   )
 }

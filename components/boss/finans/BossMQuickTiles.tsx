@@ -1,50 +1,37 @@
-import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
+import { Card, TONE_TEXT, type BossTone } from '@/components/boss/ui'
 import { cn } from '@/lib/utils'
 import type { QuickTile } from '@/lib/boss-mock'
 
-const variantStyles = {
-  neutral: 'text-foreground border-border',
-  success: 'text-success border-success/25',
-  warning: 'text-warning border-warning/25',
-  danger:  'text-danger  border-danger/25',
+const VARIANT_TONE: Record<QuickTile['variant'], BossTone> = {
+  neutral: 'neutral',
+  success: 'good',
+  warning: 'warn',
+  danger: 'bad',
 }
 
 interface BossMQuickTilesProps {
   tiles: QuickTile[]
 }
 
+/** İkili ızgarada özet kutuları; `href` olan kutu dokunulabilir ve ok taşır. */
 export function BossMQuickTiles({ tiles }: BossMQuickTilesProps) {
   return (
-    <div className="grid grid-cols-2 gap-2 px-4">
-      {tiles.map((t) => {
-        const className = cn(
-          'bg-card border rounded-xl p-3.5 flex flex-col gap-0.5 text-left active:scale-[0.97] transition-transform',
-          variantStyles[t.variant],
-        )
-        const inner = (
-          <>
-            <span className="text-xs text-muted-foreground font-medium">{t.label}</span>
-            <span className={cn('text-xl font-bold tabular-nums leading-tight', variantStyles[t.variant].split(' ')[0])}>
-              {t.value}
-            </span>
-            {t.sub && (
-              <span className="text-[10px] text-muted-foreground">{t.sub}</span>
-            )}
-          </>
-        )
-        if (t.href) {
-          return (
-            <Link key={t.label} href={t.href} className={className}>
-              {inner}
-            </Link>
-          )
-        }
-        return (
-          <div key={t.label} className={className}>
-            {inner}
-          </div>
-        )
-      })}
+    <div className="grid grid-cols-2 gap-3 px-4">
+      {tiles.map((t) => (
+        <Card key={t.label} href={t.href} className="flex min-h-[5.6rem] flex-col">
+          <span className="flex items-center justify-between gap-2">
+            <span className="truncate text-[0.8rem] text-muted-foreground">{t.label}</span>
+            {t.href ? <ChevronRight size={16} className="-mr-1 shrink-0 text-muted-foreground/60" /> : null}
+          </span>
+          <span
+            className={cn('mt-1 text-[1.35rem] font-bold leading-tight tabular-nums', TONE_TEXT[VARIANT_TONE[t.variant]])}
+          >
+            {t.value}
+          </span>
+          {t.sub ? <span className="mt-0.5 truncate text-[0.74rem] text-muted-foreground">{t.sub}</span> : null}
+        </Card>
+      ))}
     </div>
   )
 }

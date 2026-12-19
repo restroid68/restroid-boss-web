@@ -5,7 +5,6 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* RestroidBOSS design tokens */
   --color-background:        var(--background);
   --color-foreground:        var(--foreground);
   --color-card:              var(--card);
@@ -25,7 +24,6 @@
   --color-input:             var(--input);
   --color-ring:              var(--ring);
 
-  /* Semantic status colors */
   --color-success:           var(--success);
   --color-success-foreground:var(--success-foreground);
   --color-warning:           var(--warning);
@@ -35,92 +33,100 @@
   --color-danger:            var(--danger);
   --color-danger-foreground: var(--danger-foreground);
 
-  /* Surface layers */
   --color-surface-1:         var(--surface-1);
   --color-surface-2:         var(--surface-2);
   --color-surface-3:         var(--surface-3);
+  --color-ink-soft:          var(--ink-soft);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: calc(var(--radius) * 1.3);
+  --radius-2xl: calc(var(--radius) * 1.65);
 
-  --font-sans: 'Inter', 'Inter Fallback', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Roboto Mono', monospace;
 }
 
-/* RestroidBOSS dark theme (always dark in WebView) */
-/* Kart yüzeyi nötr kömür cam; --primary yalnızca vurgu. Tema sayfası override eder. */
+/*
+ * Restroid Boss — açık tema.
+ * Zemin kırık beyaz, kartlar saf beyaz; tek vurgu rengi (--primary).
+ * Yeşil / kırmızı yalnızca artış-azalış ve uyarı için kullanılır.
+ */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --background:        #05070D;
-  --foreground:        #F4F0E6;
+  --background:        #F4F5F8;
+  --foreground:        #0F1728;
+  --ink-soft:          #344054;
 
-  --card:              #16141F;
-  --card-foreground:   #F4F0E6;
-  --surface-1:         #16141F;
-  --surface-2:         #1E1C28;
-  --surface-3:         #282634;
+  --card:              #FFFFFF;
+  --card-foreground:   #0F1728;
+  --surface-1:         #FFFFFF;
+  --surface-2:         #EEF0F4;
+  --surface-3:         #E2E5EB;
 
-  --popover:           #1A1826;
-  --popover-foreground:#F4F0E6;
+  --popover:           #FFFFFF;
+  --popover-foreground:#0F1728;
 
-  --primary:           #2979FF;
-  --primary-foreground:#F8FAFC;
+  --primary:           #2456E6;
+  --primary-foreground:#FFFFFF;
 
-  --secondary:         #1E1C28;
-  --secondary-foreground: #C8C0B4;
+  --secondary:         #EEF0F4;
+  --secondary-foreground: #344054;
 
-  --muted:             #1A1824;
-  --muted-foreground:  #A39B8E;
+  --muted:             #EEF0F4;
+  --muted-foreground:  #667085;
 
-  --accent:            #1E1C28;
-  --accent-foreground: #F4F0E6;
+  --accent:            #EEF0F4;
+  --accent-foreground: #0F1728;
 
-  --success:           #22C55E;
-  --success-foreground:#042F1E;
-  --warning:           #F59E0B;
-  --warning-foreground:#1C1408;
-  --info:              #38BDF8;
-  --info-foreground:   #082F49;
-  --danger:            #F43F5E;
-  --danger-foreground: #4C0519;
-  --destructive:       #F43F5E;
+  --success:           #0E9F6E;
+  --success-foreground:#FFFFFF;
+  --warning:           #C2710C;
+  --warning-foreground:#FFFFFF;
+  --info:              #0B7FC2;
+  --info-foreground:   #FFFFFF;
+  --danger:            #D92D20;
+  --danger-foreground: #FFFFFF;
+  --destructive:       #D92D20;
 
-  --border:            color-mix(in srgb, #2979FF 28%, rgba(255, 255, 255, 0.10));
-  --input:             color-mix(in srgb, #2979FF 22%, rgba(255, 255, 255, 0.10));
-  --ring:              color-mix(in srgb, #2979FF 55%, transparent);
+  --border:            #E3E6EC;
+  --input:             #D5D9E0;
+  --ring:              color-mix(in srgb, var(--primary) 45%, transparent);
 
-  --boss-glow:         #F5B400;
-  --boss-glow-2:       #2979FF;
+  --radius: 0.8rem;
 
-  --radius: 0.75rem;
+  --boss-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.05);
+  --boss-shadow-float: 0 8px 28px rgba(16, 24, 40, 0.12);
+  --boss-tabbar-h: 3.3rem;
 }
 
-/* WebView / App Store constraints */
 html, body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
-  /* pan-y: allow vertical scroll in WebView (manipulation alone is not enough) */
   touch-action: pan-y;
   -webkit-tap-highlight-color: transparent;
-  scrollbar-width: none;          /* Firefox */
-  -ms-overflow-style: none;       /* IE/Edge */
+  -webkit-touch-callout: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 html::-webkit-scrollbar,
 body::-webkit-scrollbar { display: none; }
 
-/* Hide scrollbars everywhere */
 * {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 *::-webkit-scrollbar { display: none; }
+
+input, textarea, [contenteditable='true'] {
+  user-select: text;
+  -webkit-user-select: text;
+}
 
 @layer base {
   * {
@@ -128,29 +134,48 @@ body::-webkit-scrollbar { display: none; }
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: 'tnum' 1, 'cv11' 1;
+    letter-spacing: -0.006em;
   }
-  /* Minimum tap target */
   button, a, [role="button"] {
     min-height: 44px;
     min-width: 44px;
   }
 }
 
-/* Flutter bottom nav + home indicator — içerik / sabit çubuklar bunun üstünde */
+/* ── Kabuk ölçüleri ──────────────────────────────────────────────────────────
+ * data-chrome="web"    → alt sekme çubuğu ve başlık bu sayfada çizilir (yeni kabuk, tarayıcı).
+ * data-chrome="native" → eski uygulama sürümü: çubukları uygulama çizer, sayfa üstüne biner.
+ */
 :root {
+  --boss-scroll-pad: 1.25rem;
+  --boss-native-nav-inset: var(--boss-tabbar-h);
+  --boss-overlay-bottom: 0px;
+}
+html[data-chrome='native'] {
+  --boss-scroll-pad: calc(5.75rem + env(safe-area-inset-bottom, 0px) + 1rem);
   --boss-native-nav-inset: calc(5.75rem + env(safe-area-inset-bottom, 0px) + 1rem);
+  --boss-overlay-bottom: var(--boss-native-nav-inset);
 }
-
-/* Soft keyboard open: shrink SPA bottom padding (Flutter nav hidden) */
-html[data-keyboard='1'] .boss-native-scroll {
-  padding-bottom: 0.5rem !important;
-}
-
 html[data-keyboard='1'] {
+  --boss-scroll-pad: 0.5rem;
   --boss-native-nav-inset: 0.5rem;
+  --boss-overlay-bottom: 0px;
 }
 
-/* Sabit alt aksiyon (Kaydet vb.) — bottom nav üstünde */
+.boss-native-scroll > .boss-scroll-area {
+  padding-bottom: var(--boss-scroll-pad);
+}
+
+.boss-tabbar {
+  height: var(--boss-tabbar-h);
+}
+html[data-chrome='native'] .boss-tabbar,
+html[data-keyboard='1'] .boss-tabbar,
+html[data-chrome='native'] .boss-web-only {
+  display: none !important;
+}
+
 .boss-fixed-action-bar {
   position: fixed;
   left: 0;
@@ -159,85 +184,98 @@ html[data-keyboard='1'] {
   z-index: 30;
 }
 
-/* Modal / bottom sheet overlay — Flutter bottom nav’ın altında kalmasın */
 .boss-over-native-nav {
   position: fixed;
   left: 0;
   right: 0;
   top: 0;
-  bottom: var(--boss-native-nav-inset);
-  z-index: 50;
+  bottom: var(--boss-overlay-bottom);
+  z-index: 60;
   overflow: hidden;
 }
 
-/* Sayfa içi scroller — h-full / nested overflow last satırı nav’ın üstünde bitsin */
 .boss-nested-scroll {
-  padding-bottom: var(--boss-native-nav-inset);
+  padding-bottom: var(--boss-scroll-pad);
 }
 
+/* ── Geçişler ───────────────────────────────────────────────────────────── */
+/* Dolgu yalnız geriye (backwards): animasyon bitince transform kalmaz. Kalırsa içerideki
+ * position:fixed öğeler (kaydet çubuğu) ekrana değil bu kutuya göre konumlanır ve yukarıda asılı kalır. */
 .boss-stack-enter {
-  animation: boss-stack-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: boss-stack-enter 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-
 @keyframes boss-stack-enter {
-  from {
-    transform: translateX(100%);
-    opacity: 0.92;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
+  from { transform: translateX(28%); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+.boss-tab-enter {
+  animation: boss-tab-enter 0.16s ease-out both;
+}
+@keyframes boss-tab-enter {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.boss-sheet-enter {
+  animation: boss-sheet-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes boss-sheet-enter {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.boss-fade-enter {
+  animation: boss-tab-enter 0.2s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .boss-stack-enter, .boss-tab-enter, .boss-sheet-enter, .boss-fade-enter { animation: none; }
 }
 
-/*
- * Cam kart — Tailwind bg-card / bg-card/90 üzerine (unlayered > @layer utilities).
- * Tema kartı boyamaz; ışıltı --boss-glow (logo altını) + --primary karışımı.
- */
-html .bg-card,
-html [class*='bg-card/'] {
-  position: relative;
-  isolation: isolate;
-  background-color: color-mix(in srgb, var(--card) 62%, transparent) !important;
-  background-image:
-    radial-gradient(
-      120% 90% at -8% 118%,
-      color-mix(in srgb, var(--boss-glow) 22%, transparent),
-      color-mix(in srgb, var(--boss-glow-2) 10%, transparent) 42%,
-      transparent 62%
-    ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, transparent 34%);
-  backdrop-filter: blur(18px) saturate(1.28);
-  -webkit-backdrop-filter: blur(18px) saturate(1.28);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 12px 32px rgba(0, 0, 0, 0.32);
+/* ── Yüzeyler ───────────────────────────────────────────────────────────── */
+html .bg-card {
+  box-shadow: var(--boss-shadow-card);
 }
 
-html .bg-surface-2,
-html [class*='bg-surface-2/'] {
-  background-color: color-mix(in srgb, var(--surface-2) 72%, transparent) !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent 55%);
+.boss-press {
+  transition: transform 0.12s ease, background-color 0.12s ease, opacity 0.12s ease;
 }
-
-html .bg-popover {
-  background-color: color-mix(in srgb, var(--popover) 88%, transparent) !important;
-  backdrop-filter: blur(20px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 16px 40px rgba(0, 0, 0, 0.4);
+.boss-press:active {
+  transform: scale(0.985);
+  opacity: 0.92;
 }
 
 .boss-card-title {
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   font-weight: 650;
-  letter-spacing: 0.11em;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+
+.boss-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--foreground) 78%, var(--boss-glow));
+  color: var(--muted-foreground);
 }
 
 .boss-inset-row {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08) !important;
+  background: var(--surface-2);
+  border-color: transparent !important;
+}
+
+.boss-hero {
+  color: #fff;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--primary) 55%, #7C9BFF) 0%, transparent 55%),
+    linear-gradient(155deg, color-mix(in srgb, var(--primary) 92%, #000) 0%, color-mix(in srgb, var(--primary) 70%, #0B1020) 100%);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+.boss-skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%);
+  background-size: 400% 100%;
+  animation: boss-shimmer 1.3s ease infinite;
+}
+@keyframes boss-shimmer {
+  from { background-position: 100% 50%; }
+  to   { background-position: 0 50%; }
 }

@@ -1,16 +1,11 @@
 'use client'
 
-import Link from 'next/link'
-import { MonitorSmartphone, Signal, EyeOff, ChevronRight } from 'lucide-react'
+import { MonitorSmartphone, PackageSearch, UtensilsCrossed, Waypoints } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
+import { Bone, Card, ListGroup, ListRow, Pill, SectionTitle, TONE_SOFT } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadUzaktanPage } from '@/lib/boss-page-data'
 import { cn } from '@/lib/utils'
-
-const SHORTCUTS = [
-  { href: '/boss-m/sistem/kanallar', label: 'Servis kanalları', icon: Signal },
-  { href: '/boss-m/menu', label: 'Menü / 86', icon: EyeOff },
-]
 
 export default function BossMUzaktanPage() {
   const { data, loading } = useBossLoad(loadUzaktanPage, {
@@ -19,57 +14,61 @@ export default function BossMUzaktanPage() {
     detail: '',
     source: 'mock',
   })
+  const tone = data.bridgeOnline ? 'good' : 'warn'
+  // Başlıkta zaten yazan durumu ve teknik "köprü" sözünü ayrıntıda tekrarlama.
+  const detail = data.detail
+    .split(' · ')
+    .filter((p) => p && p !== 'İşletme sunucusu bağlı' && p !== 'Bağlantı bekleniyor')
+    .join(' · ')
 
   return (
-    <main className="flex flex-col gap-4 pb-8">
-      <BossMPageHeader title="Uzaktan Kontrol" showBack />
+    <main className="flex flex-col gap-3.5 pb-4">
+      <BossMPageHeader title="Uzaktan kontrol" showBack />
 
-      <div
-        className={cn(
-          'mx-4 rounded-2xl border px-4 py-4 flex items-center gap-3',
-          data.bridgeOnline
-            ? 'bg-success/5 border-success/25'
-            : 'bg-warning/5 border-warning/25',
-        )}
-      >
-        <div
-          className={cn(
-            'w-11 h-11 rounded-xl flex items-center justify-center',
-            data.bridgeOnline ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning',
-          )}
-        >
-          <MonitorSmartphone size={20} strokeWidth={1.6} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-foreground">
-            {loading ? 'Durum yükleniyor…' : data.bridgeLabel}
-          </p>
-          <p className="text-xs text-muted-foreground mt-0.5 truncate">{data.detail}</p>
-        </div>
-        <div
-          className={cn(
-            'w-2.5 h-2.5 rounded-full shrink-0',
-            data.bridgeOnline ? 'bg-success' : 'bg-warning',
-          )}
-        />
-      </div>
+      {loading ? (
+        <Bone className="mx-4 h-[5rem] rounded-2xl" />
+      ) : (
+        <Card className="mx-4">
+          <div className="flex items-center gap-3.5">
+            <span className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-[0.85rem]', TONE_SOFT[tone])}>
+              <MonitorSmartphone size={23} strokeWidth={1.9} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[1rem] font-semibold leading-snug text-foreground">{data.bridgeOnline ? 'İşletme sunucusu bağlı' : 'İşletme sunucusuna ulaşılamıyor'}</p>
+              {detail ? (
+                <p className="mt-0.5 text-[0.78rem] leading-snug text-muted-foreground">{detail}</p>
+              ) : null}
+            </div>
+            <Pill tone={tone}>{data.bridgeOnline ? 'Bağlı' : 'Bağlı değil'}</Pill>
+          </div>
+        </Card>
+      )}
 
-      <div className="mx-4 bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
-        {SHORTCUTS.map((s) => {
-          const Icon = s.icon
-          return (
-            <Link
-              key={s.href}
-              href={s.href}
-              className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-2"
-            >
-              <Icon size={18} className="text-primary shrink-0" strokeWidth={1.6} />
-              <span className="flex-1 text-sm font-medium text-foreground">{s.label}</span>
-              <ChevronRight size={14} className="text-muted-foreground" />
-            </Link>
-          )
-        })}
-      </div>
+      <section>
+        <SectionTitle>Uzaktan yapılabilenler</SectionTitle>
+        <ListGroup className="mx-4">
+          <ListRow
+            icon={Waypoints}
+            iconTone="good"
+            title="Servis kanalları"
+            subtitle="Paket, gel al, online satışı aç / kapat"
+            href="/boss-m/sistem/kanallar"
+          />
+          <ListRow
+            icon={PackageSearch}
+            iconTone="info"
+            title="Ürün satış durumu"
+            subtitle="Tükenen ürünü satışa kapat / aç"
+            href="/boss-m/urunler"
+          />
+          <ListRow
+            icon={UtensilsCrossed}
+            title="Menü yönetimi"
+            subtitle="Ürün ekle, fiyat değiştir"
+            href="/boss-m/menu"
+          />
+        </ListGroup>
+      </section>
     </main>
   )
 }

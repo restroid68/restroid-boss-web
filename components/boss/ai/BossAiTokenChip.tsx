@@ -54,14 +54,12 @@ export function BossAiTokenChip({ className }: { className?: string }) {
       href="/boss-m/ai/tokenlar"
       aria-label="AI token bakiyesi"
       className={cn(
-        'flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition-colors',
-        depleted
-          ? 'border-destructive/25 bg-destructive/15 text-destructive'
-          : 'border-primary/25 bg-primary/15 text-primary active:bg-primary/25',
+        'flex h-11 items-center gap-1.5 rounded-full bg-card px-3.5 text-[0.8rem] font-semibold tabular-nums shadow-[var(--boss-shadow-card)] transition-colors active:bg-surface-2',
+        depleted ? 'text-danger' : 'text-primary',
         className,
       )}
     >
-      <Sparkles size={12} strokeWidth={1.8} />
+      <Sparkles size={15} strokeWidth={2} />
       {formatBossAiTokenCompact(balance)}
     </Link>
   )

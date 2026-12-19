@@ -46,8 +46,13 @@ function SpeechControls({
   const paused = mine && speech.status === 'paused'
   const playActive = playing || paused
 
+  const btn =
+    'flex h-9 w-9 !min-h-9 !min-w-9 items-center justify-center rounded-full transition-colors disabled:opacity-35'
+  const idle = 'bg-surface-2 text-ink-soft active:bg-surface-3'
+  const on = 'bg-primary/10 text-primary'
+
   return (
-    <div className="mt-1.5 flex items-center gap-1">
+    <div className="mt-1.5 flex items-center gap-1.5">
       <button
         type="button"
         aria-label="Seslendirmeyi başlat"
@@ -58,12 +63,7 @@ function SpeechControls({
           }
           speakBossAnswer(text, voice, { messageId })
         }}
-        className={cn(
-          'flex h-8 w-8 items-center justify-center rounded-lg border transition-colors',
-          playActive
-            ? 'border-primary/40 bg-primary/15 text-primary'
-            : 'border-border bg-card/80 text-muted-foreground active:bg-surface-2',
-        )}
+        className={cn(btn, playActive ? on : idle)}
       >
         <Play size={14} strokeWidth={2} fill="currentColor" />
       </button>
@@ -72,12 +72,7 @@ function SpeechControls({
         aria-label="Seslendirmeyi beklet"
         disabled={!playing}
         onClick={() => pauseBossSpeech()}
-        className={cn(
-          'flex h-8 w-8 items-center justify-center rounded-lg border transition-colors disabled:opacity-35',
-          paused
-            ? 'border-primary/40 bg-primary/15 text-primary'
-            : 'border-border bg-card/80 text-muted-foreground active:bg-surface-2',
-        )}
+        className={cn(btn, paused ? on : idle)}
       >
         <Pause size={14} strokeWidth={2} />
       </button>
@@ -86,7 +81,7 @@ function SpeechControls({
         aria-label="Seslendirmeyi durdur"
         disabled={!playing && !paused}
         onClick={() => stopBossSpeech()}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card/80 text-muted-foreground transition-colors active:bg-surface-2 disabled:opacity-35"
+        className={cn(btn, idle)}
       >
         <Square size={12} strokeWidth={2} fill="currentColor" />
       </button>
@@ -99,37 +94,26 @@ export function BossMaiChatBubble({ message, ttsVoice = 'device' }: BossMaiChatB
 
   return (
     <div className={cn('flex w-full', isUser ? 'justify-end' : 'justify-start')}>
-      {!isUser && (
-        <div className="flex flex-col items-center mr-2.5 pt-0.5">
-          <span className="flex items-center justify-center w-7 h-7 rounded-xl bg-primary/15 shrink-0">
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" className="text-primary">
-              <path d="M8 1v3M8 12v3M1 8h3M12 8h3M3.05 3.05l2.12 2.12M10.83 10.83l2.12 2.12M3.05 12.95l2.12-2.12M10.83 5.17l2.12-2.12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-            </svg>
-          </span>
-        </div>
-      )}
-
-      <div className={cn('flex flex-col max-w-[78%]', isUser ? 'items-end' : 'items-start')}>
+      <div className={cn('flex min-w-0 flex-col', isUser ? 'max-w-[82%] items-end' : 'max-w-[92%] items-start')}>
         <div
           className={cn(
-            'rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap',
+            'whitespace-pre-wrap rounded-[1.25rem] px-4 py-2.5 text-[0.95rem] leading-relaxed select-text [-webkit-user-select:text]',
             isUser
-              ? 'bg-primary text-primary-foreground rounded-br-sm'
-              : 'bg-surface-2 text-foreground rounded-bl-sm border border-border/60',
+              ? 'rounded-br-md bg-primary text-primary-foreground'
+              : 'rounded-bl-md bg-card text-foreground',
           )}
         >
           {message.text}
         </div>
 
-        {!isUser && message.text.trim() ? (
-          <SpeechControls messageId={message.id} text={message.text} voice={ttsVoice} />
-        ) : null}
+        {!isUser && message.card && <div className="mt-2 w-full">{message.card}</div>}
 
-        {!isUser && message.card && (
-          <div className="mt-2 w-full">{message.card}</div>
-        )}
-
-        <span className="text-[10px] text-muted-foreground mt-1 px-0.5">{message.time}</span>
+        <div className={cn('flex items-center gap-2.5', isUser && 'flex-row-reverse')}>
+          {!isUser && message.text.trim() ? (
+            <SpeechControls messageId={message.id} text={message.text} voice={ttsVoice} />
+          ) : null}
+          <span className="mt-1.5 px-1 text-[0.68rem] text-muted-foreground">{message.time}</span>
+        </div>
       </div>
     </div>
   )

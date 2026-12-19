@@ -21,6 +21,12 @@ export type BossNativeSession = {
   appearance?: { fontScale?: string; themeAccent?: string }
   fontScale?: string
   themeAccent?: string
+  /** Hesap birden fazla işletmeye bağlıysa true (yeni uygulama kabuğu gönderir). */
+  canSwitchRestaurant?: boolean
+  /** Uygulama sürümü etiketi (Daha ekranında gösterilir). */
+  appVersion?: string
+  /** Kabuk sürümü: 2 ve üzeri → çubukları SPA çizer. */
+  shell?: number
 }
 
 export type BossSpeechNativeStatus = 'loading' | 'playing' | 'paused' | 'ended' | 'error'
@@ -32,6 +38,7 @@ export type BossToNativeMessage =
   | { type: 'speakPause' }
   | { type: 'speakResume' }
   | { type: 'speakStop' }
+  | { type: 'switchRestaurant' }
   | { type: 'openDrawer' }
   | { type: 'openMenu' }
   | { type: 'logout' }

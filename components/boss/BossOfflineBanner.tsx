@@ -24,12 +24,12 @@ export default function BossOfflineBanner({ className }: { className?: string })
     <div
       role="status"
       className={cn(
-        'flex shrink-0 items-center justify-center gap-2 border-b border-amber-500/30 bg-amber-500/15 px-3 py-2 text-xs font-medium text-amber-100',
+        'flex shrink-0 items-center justify-center gap-2 bg-warning/12 px-3 py-1.5 text-xs font-medium text-warning',
         className,
       )}
     >
       <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>İnternet bağlantısı yok — önbellekteki veriler gösteriliyor</span>
+      <span>İnternet yok. Son kaydedilen veriler gösteriliyor.</span>
     </div>
   )
 }

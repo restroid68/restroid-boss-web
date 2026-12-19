@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
 import { appearanceBootScript } from '@/lib/boss-appearance'
+import { chromeBootScript } from '@/lib/boss-chrome-boot'
 import './globals.css'
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
 export const metadata: Metadata = {
   title: 'RestroidBOSS',
@@ -16,7 +14,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: '#05070D',
+  themeColor: '#F4F5F8',
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({
@@ -27,9 +26,9 @@ export default function RootLayout({
   return (
     <html lang="tr" className="bg-background" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: appearanceBootScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: chromeBootScript() + appearanceBootScript() }} />
       </head>
-      <body className={`${inter.className} antialiased font-sans`}>
+      <body className="antialiased font-sans">
         {children}
       </body>
     </html>

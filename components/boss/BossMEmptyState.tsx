@@ -19,17 +19,17 @@ export function BossMEmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-3 py-14 px-8 text-center',
+        'flex flex-col items-center justify-center gap-3 px-8 py-14 text-center',
         className
       )}
     >
-      <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-surface-2 text-muted-foreground">
+      <div className="flex items-center justify-center w-16 h-16 rounded-full bg-surface-2 text-muted-foreground">
         <Icon size={26} strokeWidth={1.5} />
       </div>
       <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="text-[0.95rem] font-semibold text-foreground">{title}</p>
         {description && (
-          <p className="text-xs text-muted-foreground leading-relaxed">{description}</p>
+          <p className="text-[0.8rem] text-muted-foreground leading-relaxed">{description}</p>
         )}
       </div>
       {action && <div className="mt-1">{action}</div>}

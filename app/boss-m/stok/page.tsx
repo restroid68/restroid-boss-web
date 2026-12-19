@@ -1,167 +1,78 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import {
-  Package,
-  AlertTriangle,
-  Flame,
-  ClipboardList,
   ArrowLeftRight,
-  ChevronRight,
-  PackageX,
+  Boxes,
+  ClipboardList,
+  Flame,
+  PackageCheck,
+  TriangleAlert,
+  type LucideIcon,
 } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
-import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
+import {
+  Bone,
+  Card,
+  ChipRow,
+  ListGroup,
+  ListRow,
+  SectionTitle,
+  TONE_SOFT,
+  TONE_TEXT,
+  UpdatedAt,
+  type BossTone,
+} from '@/components/boss/ui'
 import type { StokItem } from '@/lib/boss-mock'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadStokHub } from '@/lib/boss-page-data'
 import { cn } from '@/lib/utils'
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-const STATUS_DOT: Record<StokItem['status'], string> = {
-  normal:  'bg-success',
-  kritik:  'bg-warning',
-  tukendi: 'bg-danger',
-}
-
-const STATUS_BADGE: Record<StokItem['status'], string> = {
-  normal:  'bg-success/10 text-success border-success/20',
-  kritik:  'bg-warning/10 text-warning border-warning/20',
-  tukendi: 'bg-danger/10  text-danger  border-danger/20',
-}
-
 const STATUS_LABEL: Record<StokItem['status'], string> = {
-  normal:  'Normal',
-  kritik:  'Kritik',
+  normal: 'Yeterli',
+  kritik: 'Azaldı',
   tukendi: 'Tükendi',
 }
 
 function warehouseName(id: string, warehouses: { id: string; name: string }[]) {
-  return warehouses.find((w) => w.id === id)?.name ?? id
+  return warehouses.find((w) => w.id === id)?.name ?? ''
 }
 
-// ── KPI Card ──────────────────────────────────────────────────────────────────
-
-function StokKpiCard({
+function StatCard({
   label,
   value,
+  hint,
   icon: Icon,
-  accent,
+  tone,
+  valueTone = 'neutral',
+  href,
 }: {
   label: string
   value: string | number
-  icon: React.ElementType
-  accent: string
+  hint: string
+  icon: LucideIcon
+  tone: BossTone
+  valueTone?: BossTone
+  href?: string
 }) {
   return (
-    <div className="flex flex-col gap-2 bg-card border border-border rounded-2xl p-4">
-      <div className={cn('flex items-center justify-center w-9 h-9 rounded-xl', accent)}>
-        <Icon size={16} strokeWidth={1.8} />
-      </div>
-      <p className="text-xl font-bold text-foreground tabular-nums leading-none">{value}</p>
-      <p className="text-[11px] text-muted-foreground leading-tight">{label}</p>
-    </div>
+    <Card href={href}>
+      <span className={cn('flex h-9 w-9 items-center justify-center rounded-[0.7rem]', TONE_SOFT[tone])}>
+        <Icon size={18} strokeWidth={2} />
+      </span>
+      <p className="mt-2.5 text-[0.8rem] text-muted-foreground">{label}</p>
+      <p className={cn('mt-0.5 text-[1.3rem] font-bold leading-tight tracking-tight tabular-nums', TONE_TEXT[valueTone])}>
+        {value}
+      </p>
+      <p className="mt-0.5 truncate text-[0.74rem] text-muted-foreground">{hint}</p>
+    </Card>
   )
 }
-
-// ── Skeleton ──────────────────────────────────────────────────────────────────
-
-function StokSkeleton() {
-  return (
-    <div className="flex flex-col gap-4 px-4 animate-pulse">
-      <div className="grid grid-cols-2 gap-3">
-        {[...Array(4)].map((_, i) => (
-          <div key={i} className="h-24 bg-surface-2 rounded-2xl" />
-        ))}
-      </div>
-      <div className="h-5 w-32 bg-surface-2 rounded-full" />
-      <div className="flex flex-col gap-2">
-        {[...Array(3)].map((_, i) => (
-          <div key={i} className="h-16 bg-surface-2 rounded-2xl" />
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ── Critical Row ──────────────────────────────────────────────────────────────
-
-function KritikStokRow({
-  item,
-  warehouses,
-}: {
-  item: StokItem
-  warehouses: { id: string; name: string }[]
-}) {
-  return (
-    <Link
-      href={`/boss-m/stok/kritik?id=${item.id}`}
-      className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-2 transition-colors"
-    >
-      <div className={cn('w-2 h-2 rounded-full shrink-0 mt-0.5', STATUS_DOT[item.status])} />
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-foreground truncate">{item.name}</p>
-        <p className="text-[11px] text-muted-foreground mt-0.5">
-          {warehouseName(item.warehouseId, warehouses)}
-        </p>
-      </div>
-      <div className="flex flex-col items-end gap-1 shrink-0">
-        <span className={cn('text-sm font-bold tabular-nums',
-          item.status === 'tukendi' ? 'text-danger' : 'text-warning'
-        )}>
-          {item.stock} {item.unit}
-        </span>
-        <span className={cn(
-          'text-[10px] font-semibold px-1.5 py-0.5 rounded-full border',
-          STATUS_BADGE[item.status]
-        )}>
-          {STATUS_LABEL[item.status]}
-        </span>
-      </div>
-      <ChevronRight size={14} className="text-muted-foreground shrink-0" />
-    </Link>
-  )
-}
-
-// ── Quick Nav Card ────────────────────────────────────────────────────────────
-
-function QuickNavCard({
-  href,
-  label,
-  sub,
-  icon: Icon,
-  accent,
-}: {
-  href: string
-  label: string
-  sub: string
-  icon: React.ElementType
-  accent: string
-}) {
-  return (
-    <Link
-      href={href}
-      className="flex flex-col gap-2 bg-card border border-border rounded-2xl px-4 py-4 active:scale-[0.97] transition-transform"
-    >
-      <div className={cn('flex items-center justify-center w-10 h-10 rounded-xl', accent)}>
-        <Icon size={18} strokeWidth={1.6} />
-      </div>
-      <div>
-        <p className="text-sm font-semibold text-foreground">{label}</p>
-        <p className="text-[11px] text-muted-foreground mt-0.5 leading-tight">{sub}</p>
-      </div>
-    </Link>
-  )
-}
-
-// ── Page ──────────────────────────────────────────────────────────────────────
 
 const ALL_WAREHOUSES = 'Tümü'
 
 export default function BossMStokPage() {
-  const { data, loading } = useBossLoad(
+  const { data, loading, updatedAt, refreshing } = useBossLoad(
     loadStokHub,
     {
       warehouses: [],
@@ -176,159 +87,150 @@ export default function BossMStokPage() {
   const warehouseChips = [ALL_WAREHOUSES, ...data.warehouses.map((w) => w.name)]
   const kpi = data.kpi
 
-  const criticalItems = data.items
-    .filter((i) => i.status === 'kritik' || i.status === 'tukendi')
-    .filter(
-      (i) =>
-        warehouse === ALL_WAREHOUSES ||
-        warehouseName(i.warehouseId, data.warehouses) === warehouse,
-    )
+  const allCritical = data.items.filter((i) => i.status === 'kritik' || i.status === 'tukendi')
+  const criticalItems = allCritical.filter(
+    (i) => warehouse === ALL_WAREHOUSES || warehouseName(i.warehouseId, data.warehouses) === warehouse,
+  )
 
   if (loading) {
     return (
-      <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent">
+      <main className="flex flex-col gap-3.5 pb-4">
         <BossMPageHeader title="Stok" showBack />
-        <StokSkeleton />
+        <div className="mx-4 grid grid-cols-2 gap-2.5">
+          {[...Array(4)].map((_, i) => (
+            <Bone key={i} className="h-[7.4rem] rounded-2xl" />
+          ))}
+        </div>
+        <div className="mx-4 flex flex-col gap-2.5">
+          {[...Array(3)].map((_, i) => (
+            <Bone key={i} className="h-[3.6rem] rounded-2xl" />
+          ))}
+        </div>
       </main>
     )
   }
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent">
-      {/* ── Header ── */}
-      <BossMPageHeader
-        title="Stok"
-        showBack
-        trailing={
-          <Link
-            href="/boss-m/stok/kritik"
-            className="flex items-center justify-center h-11 px-3 rounded-xl text-xs font-medium text-primary active:bg-primary/10 transition-colors"
-          >
-            Tümünü gör
-          </Link>
-        }
-      />
+    <main className="flex flex-col gap-3.5 pb-4">
+      <BossMPageHeader title="Stok" showBack />
+      <UpdatedAt at={updatedAt} refreshing={refreshing} className="-mt-1 px-5" />
 
-      {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto overscroll-none boss-nested-scroll">
-        {/* ── Warehouse filter chips ── */}
-        <div className="flex gap-2 px-4 pb-4 overflow-x-auto">
-          {warehouseChips.map((w) => (
-            <button
-              key={w}
-              onClick={() => setWarehouse(w)}
-              className={cn(
-                'px-3 py-1.5 rounded-full border text-xs font-medium whitespace-nowrap transition-colors shrink-0',
-                warehouse === w
-                  ? 'bg-primary/10 border-primary/40 text-primary'
-                  : 'bg-card border-border text-muted-foreground'
-              )}
-            >
-              {w}
-            </button>
-          ))}
-        </div>
-
-        {/* ── KPI 2×2 grid ── */}
-        <div className="grid grid-cols-2 gap-3 px-4 pb-6">
-          <StokKpiCard
-            label="Toplam stok değeri"
-            value={kpi.toplamDeger}
-            icon={Package}
-            accent="bg-primary/10 text-primary"
-          />
-          <StokKpiCard
-            label="Kritik stok adedi"
-            value={kpi.kritikAdet}
-            icon={AlertTriangle}
-            accent="bg-warning/10 text-warning"
-          />
-          <StokKpiCard
-            label="Bugünkü fire tutarı"
-            value={kpi.bugunFireTutar}
-            icon={Flame}
-            accent="bg-danger/10 text-danger"
-          />
-          <StokKpiCard
-            label="Açık sayım"
-            value={kpi.acikSayim}
-            icon={ClipboardList}
-            accent="bg-info/10 text-info"
-          />
-        </div>
-
-        {/* ── Kritik stok section ── */}
-        <div className="px-4 mb-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-              Kritik stok
-            </h2>
-            <Link
-              href="/boss-m/stok/kritik"
-              className="text-[11px] font-medium text-primary"
-            >
-              Tümü ({data.items.filter((i) => i.status !== 'normal').length})
-            </Link>
-          </div>
-        </div>
-
-        {criticalItems.length === 0 ? (
-          <div className="px-4 mb-6">
-            <BossMEmptyState
-              icon={PackageX}
-              title="Kritik stok yok"
-              description="Bu depoda stok uyarısı bulunmuyor."
-            />
-          </div>
-        ) : (
-          <div className="mx-4 mb-6 bg-card border border-border rounded-2xl overflow-hidden">
-            <div className="flex flex-col divide-y divide-border">
-              {criticalItems.slice(0, 5).map((item) => (
-                <KritikStokRow key={item.id} item={item} warehouses={data.warehouses} />
-              ))}
-              {criticalItems.length > 5 && (
-                <Link
-                  href="/boss-m/stok/kritik"
-                  className="flex items-center justify-center gap-1.5 py-3.5 text-xs font-medium text-primary active:bg-surface-2 transition-colors"
-                >
-                  +{criticalItems.length - 5} daha
-                  <ChevronRight size={13} />
-                </Link>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── Hızlı git ── */}
-        <div className="px-4 mb-3">
-          <h2 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Hızlı git
-          </h2>
-        </div>
-        <div className="grid grid-cols-3 gap-3 px-4">
-          <QuickNavCard
-            href="/boss-m/stok/sayimlar"
-            label="Sayımlar"
-            sub={`${kpi.acikSayim} açık`}
-            icon={ClipboardList}
-            accent="bg-info/10 text-info"
-          />
-          <QuickNavCard
-            href="/boss-m/stok/transferler"
-            label="Transferler"
-            sub="Bekleyen / yolda"
-            icon={ArrowLeftRight}
-            accent="bg-primary/10 text-primary"
-          />
-          <QuickNavCard
-            href="/boss-m/stok/fire"
-            label="Fire"
-            sub="Çıkış / zayi"
-            icon={Flame}
-            accent="bg-danger/10 text-danger"
-          />
-        </div>
+      <div className="mx-4 grid grid-cols-2 gap-2.5">
+        <StatCard
+          label="Stok değeri"
+          value={kpi.toplamDeger}
+          hint="Depodaki malın tutarı"
+          icon={Boxes}
+          tone="primary"
+        />
+        <StatCard
+          label="Azalan ve biten"
+          value={kpi.kritikAdet}
+          hint={kpi.kritikAdet > 0 ? 'Sipariş verilmeli' : 'Eksik malzeme yok'}
+          icon={TriangleAlert}
+          tone="warn"
+          valueTone={kpi.kritikAdet > 0 ? 'warn' : 'neutral'}
+          href="/boss-m/stok/kritik"
+        />
+        <StatCard
+          label="Bugünkü fire"
+          value={kpi.bugunFireTutar}
+          hint="Zayi ve stok çıkışı"
+          icon={Flame}
+          tone="bad"
+          href="/boss-m/stok/fire"
+        />
+        <StatCard
+          label="Açık sayım"
+          value={kpi.acikSayim}
+          hint={kpi.acikSayim > 0 ? 'Tamamlanmayı bekliyor' : 'Bekleyen sayım yok'}
+          icon={ClipboardList}
+          tone="info"
+          href="/boss-m/stok/sayimlar"
+        />
       </div>
+
+      <section>
+        <SectionTitle
+          action={
+            allCritical.length > 0 ? (
+              <span className="text-[0.74rem] font-medium text-muted-foreground">{allCritical.length} malzeme</span>
+            ) : undefined
+          }
+        >
+          Azalan ve biten malzemeler
+        </SectionTitle>
+
+        {warehouseChips.length > 2 ? (
+          <ChipRow
+            className="mb-2.5"
+            value={warehouse}
+            onChange={setWarehouse}
+            options={warehouseChips.map((w) => ({ id: w, label: w }))}
+          />
+        ) : null}
+
+        <ListGroup className="mx-4">
+          {criticalItems.length === 0 ? (
+            <ListRow
+              icon={PackageCheck}
+              iconTone="good"
+              title="Eksik malzeme yok"
+              subtitle={
+                warehouse === ALL_WAREHOUSES ? 'Bütün malzemeler yeterli düzeyde.' : 'Bu depoda stok uyarısı yok.'
+              }
+            />
+          ) : (
+            criticalItems.slice(0, 5).map((item) => {
+              const tone: BossTone = item.status === 'tukendi' ? 'bad' : 'warn'
+              return (
+                <ListRow
+                  key={item.id}
+                  href={`/boss-m/stok/kritik?id=${item.id}`}
+                  title={item.name}
+                  subtitle={warehouseName(item.warehouseId, data.warehouses) || undefined}
+                  value={`${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(item.stock)} ${item.unit}`}
+                  valueTone={tone}
+                  valueSub={<span className={TONE_TEXT[tone]}>{STATUS_LABEL[item.status]}</span>}
+                />
+              )
+            })
+          )}
+          {criticalItems.length > 5 ? (
+            <ListRow
+              href="/boss-m/stok/kritik"
+              title={<span className="font-semibold text-primary">Tümünü gör ({criticalItems.length})</span>}
+            />
+          ) : null}
+        </ListGroup>
+      </section>
+
+      <section>
+        <SectionTitle>Stok işlemleri</SectionTitle>
+        <ListGroup className="mx-4">
+          <ListRow
+            icon={TriangleAlert}
+            iconTone="warn"
+            title="Kritik stok"
+            subtitle="Azalan ve biten malzemelerin tamamı"
+            href="/boss-m/stok/kritik"
+          />
+          <ListRow
+            icon={ClipboardList}
+            iconTone="info"
+            title="Sayımlar"
+            subtitle={kpi.acikSayim > 0 ? `${kpi.acikSayim} açık sayım` : 'Envanter sayımları ve farklar'}
+            href="/boss-m/stok/sayimlar"
+          />
+          <ListRow
+            icon={ArrowLeftRight}
+            title="Transferler"
+            subtitle="Depolar arası mal hareketi"
+            href="/boss-m/stok/transferler"
+          />
+          <ListRow icon={Flame} iconTone="bad" title="Fire" subtitle="Zayi ve stok çıkışları" href="/boss-m/stok/fire" />
+        </ListGroup>
+      </section>
     </main>
   )
 }

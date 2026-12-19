@@ -1,87 +1,28 @@
 'use client'
 
 import { useState } from 'react'
-import { Flame, Package, Warehouse, StickyNote, CalendarDays } from 'lucide-react'
+import { Flame } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
+import { Bone, Card, ListGroup, ListRow, SectionTitle, Segmented } from '@/components/boss/ui'
 import type { FirePeriod, FireEntry, StokWarehouse } from '@/lib/boss-mock'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadFirePage } from '@/lib/boss-page-data'
-import { formatMoneyTR, parseMoneyTR } from '@/lib/boss-money'
-import { cn } from '@/lib/utils'
+import { formatMoneyTR, parseDisplayMoneyTR } from '@/lib/boss-money'
 
 function warehouseName(id: string, warehouses: StokWarehouse[]) {
-  return warehouses.find((w) => w.id === id)?.name ?? id
+  return warehouses.find((w) => w.id === id)?.name ?? ''
 }
 
-const PERIODS: FirePeriod[] = ['Bugün', '7 Gün', '30 Gün']
+const PERIODS: Array<{ id: FirePeriod; label: string }> = [
+  { id: 'Bugün', label: 'Bugün' },
+  { id: '7 Gün', label: 'Son 7 gün' },
+  { id: '30 Gün', label: 'Son 30 gün' },
+]
 
 function totalAmount(entries: FireEntry[]): string {
-  // TR para biçimi: binlik nokta, ondalık virgül (₺1.234,56) — parseMoneyTR doğru çözer
-  const total = entries.reduce((sum, e) => sum + parseMoneyTR(e.amount), 0)
+  const total = entries.reduce((sum, e) => sum + parseDisplayMoneyTR(e.amount), 0)
   return `₺${formatMoneyTR(total)}`
-}
-
-function FireKpiStrip({ entries }: { entries: FireEntry[] }) {
-  return (
-    <div className="flex gap-3 px-4 pb-4">
-      <div className="flex-1 bg-card border border-danger/25 rounded-2xl px-4 py-3.5 flex flex-col gap-1">
-        <div className="flex items-center gap-1.5">
-          <Flame size={13} className="text-danger" />
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-danger">Tutar</span>
-        </div>
-        <p className="text-xl font-bold text-danger tabular-nums">{totalAmount(entries)}</p>
-      </div>
-      <div className="flex-1 bg-card border border-border rounded-2xl px-4 py-3.5 flex flex-col gap-1">
-        <div className="flex items-center gap-1.5">
-          <Package size={13} className="text-muted-foreground" />
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Satır</span>
-        </div>
-        <p className="text-xl font-bold text-foreground tabular-nums">{entries.length}</p>
-      </div>
-    </div>
-  )
-}
-
-function FireRow({ entry, warehouses }: { entry: FireEntry; warehouses: StokWarehouse[] }) {
-  return (
-    <div className="flex items-start gap-3 px-4 py-3.5">
-      <div className="flex items-center justify-center w-9 h-9 bg-danger/10 rounded-xl shrink-0 mt-0.5">
-        <Flame size={15} className="text-danger" strokeWidth={1.7} />
-      </div>
-
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-foreground leading-tight">{entry.name}</p>
-        <div className="flex items-center gap-2 mt-1 flex-wrap">
-          <div className="flex items-center gap-1">
-            <Package size={10} className="text-muted-foreground" />
-            <span className="text-[11px] text-muted-foreground tabular-nums">
-              {entry.qty} {entry.unit}
-            </span>
-          </div>
-          <span className="text-muted-foreground/30 text-[10px]">·</span>
-          <div className="flex items-center gap-1">
-            <Warehouse size={10} className="text-muted-foreground" />
-            <span className="text-[11px] text-muted-foreground">
-              {warehouseName(entry.warehouseId, warehouses)}
-            </span>
-          </div>
-        </div>
-        <div className="flex items-center gap-1 mt-0.5">
-          <StickyNote size={10} className="text-muted-foreground" />
-          <span className="text-[11px] text-muted-foreground/70">{entry.reason}</span>
-        </div>
-        <div className="flex items-center gap-1 mt-0.5">
-          <CalendarDays size={10} className="text-muted-foreground" />
-          <span className="text-[11px] text-muted-foreground/60">{entry.date}</span>
-        </div>
-      </div>
-
-      <div className="shrink-0 text-right">
-        <span className="text-sm font-bold text-danger tabular-nums">{entry.amount}</span>
-      </div>
-    </div>
-  )
 }
 
 export default function BossMStokFirePage() {
@@ -92,65 +33,62 @@ export default function BossMStokFirePage() {
   })
   const [period, setPeriod] = useState<FirePeriod>('Bugün')
   const entries = data.byPeriod[period] ?? []
+  const periodLabel = PERIODS.find((p) => p.id === period)?.label ?? ''
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent">
-      <BossMPageHeader title="Fire / Çıkışlar" showBack />
+    <main className="flex flex-col gap-3.5 pb-4">
+      <BossMPageHeader title="Fire" subtitle="Zayi ve stok çıkışları" showBack />
 
-      <div className="flex gap-2 px-4 pb-4">
-        {PERIODS.map((p) => (
-          <button
-            key={p}
-            onClick={() => setPeriod(p)}
-            className={cn(
-              'px-4 py-2 rounded-xl border text-sm font-medium transition-colors',
-              period === p
-                ? 'bg-danger/10 border-danger/40 text-danger'
-                : 'bg-card border-border text-muted-foreground'
-            )}
-          >
-            {p}
-          </button>
-        ))}
-      </div>
+      <Segmented<FirePeriod> className="mx-4" value={period} onChange={setPeriod} options={PERIODS} />
 
       {loading ? (
-        <div className="flex flex-col gap-4 px-4 animate-pulse">
-          <div className="flex gap-3">
-            <div className="flex-1 h-20 bg-surface-2 rounded-2xl" />
-            <div className="flex-1 h-20 bg-surface-2 rounded-2xl" />
-          </div>
+        <div className="mx-4 flex flex-col gap-2.5">
+          <Bone className="h-[5.6rem] rounded-2xl" />
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-20 bg-surface-2 rounded-2xl" />
+            <Bone key={i} className="h-[3.8rem] rounded-2xl" />
           ))}
         </div>
       ) : (
         <>
-          <FireKpiStrip entries={entries} />
+          <Card className="mx-4">
+            <p className="text-[0.8rem] text-muted-foreground">{periodLabel} fire tutarı</p>
+            <p
+              className={
+                'mt-1 text-[1.9rem] font-bold leading-none tracking-tight tabular-nums ' +
+                (entries.length > 0 ? 'text-danger' : 'text-foreground')
+              }
+            >
+              {totalAmount(entries)}
+            </p>
+            <p className="mt-2 text-[0.78rem] text-muted-foreground">
+              {entries.length > 0 ? `${entries.length} kayıt` : 'Bu dönemde fire girilmedi'}
+            </p>
+          </Card>
 
-          <div className="px-4 mb-3">
-            <h2 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-              Kayıtlar
-            </h2>
-          </div>
-
-          <div className="flex-1 overflow-y-auto overscroll-none px-4 boss-nested-scroll">
-            {entries.length === 0 ? (
-              <BossMEmptyState
-                icon={Flame}
-                title="Fire kaydı yok"
-                description="Bu dönemde kayıt bulunmuyor."
-              />
-            ) : (
-              <div className="bg-card border border-border rounded-2xl overflow-hidden">
-                <div className="flex flex-col divide-y divide-border">
-                  {entries.map((entry) => (
-                    <FireRow key={entry.id} entry={entry} warehouses={data.warehouses} />
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          {entries.length === 0 ? (
+            <BossMEmptyState icon={Flame} title="Fire kaydı yok" description="Bu dönemde kayıt bulunmuyor." />
+          ) : (
+            <section>
+              <SectionTitle>Kayıtlar</SectionTitle>
+              <ListGroup className="mx-4">
+                {entries.map((entry) => {
+                  const depo = warehouseName(entry.warehouseId, data.warehouses)
+                  return (
+                    <ListRow
+                      key={entry.id}
+                      icon={Flame}
+                      iconTone="bad"
+                      title={entry.name}
+                      subtitle={[`${entry.qty} ${entry.unit}`, depo, entry.reason].filter(Boolean).join(' · ')}
+                      value={entry.amount}
+                      valueTone="bad"
+                      valueSub={entry.date}
+                    />
+                  )
+                })}
+              </ListGroup>
+            </section>
+          )}
         </>
       )}
     </main>

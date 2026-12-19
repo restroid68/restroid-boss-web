@@ -31,7 +31,7 @@ export function BossMBottomSheet({ open, title, subtitle, onClose, children, foo
 
   return createPortal(
     <div
-      className="boss-over-native-nav flex flex-col justify-end bg-black/55"
+      className="boss-over-native-nav boss-fade-enter flex flex-col justify-end bg-[#0F1728]/45"
       onClick={onClose}
     >
       <div
@@ -39,16 +39,16 @@ export function BossMBottomSheet({ open, title, subtitle, onClose, children, foo
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'flex flex-col rounded-t-2xl border-t border-border bg-[var(--background)]',
-          compact ? 'max-h-[50vh]' : 'min-h-[52vh] max-h-[78vh]',
+          'boss-sheet-enter flex flex-col rounded-t-[1.6rem] bg-background shadow-[var(--boss-shadow-float)]',
+          compact ? 'max-h-[55vh]' : 'min-h-[52vh] max-h-[86vh]',
         )}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 flex-col px-4 pt-2 pb-3">
-          <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-border" aria-hidden />
+          <div className="mx-auto mb-2 h-[5px] w-10 rounded-full bg-surface-3" aria-hidden />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 pt-1">
-              <p className="text-base font-semibold text-foreground">{title}</p>
+              <p className="text-[1.15rem] font-bold tracking-tight text-foreground">{title}</p>
               {subtitle ? (
                 <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
               ) : null}
@@ -57,7 +57,7 @@ export function BossMBottomSheet({ open, title, subtitle, onClose, children, foo
               type="button"
               onClick={onClose}
               aria-label="Kapat"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground active:bg-surface-2"
+              className="flex h-9 min-h-0 w-9 min-w-0 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink-soft active:bg-surface-3"
             >
               <X size={18} />
             </button>
@@ -67,7 +67,7 @@ export function BossMBottomSheet({ open, title, subtitle, onClose, children, foo
           {children}
         </div>
         {footer ? (
-          <div className="shrink-0 border-t border-border px-4 py-3">{footer}</div>
+          <div className="shrink-0 px-4 pb-4 pt-2">{footer}</div>
         ) : null}
       </div>
     </div>,

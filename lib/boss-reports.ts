@@ -270,6 +270,20 @@ function tone(v: unknown): BossReportTone {
   return TONES.includes(v as BossReportTone) ? (v as BossReportTone) : 'sky'
 }
 
+/** Tutarı uygulamanın geri kalanıyla aynı yazar: "1.240,00" → "₺1.240,00", "-90,00" → "-₺90,00". */
+function withLira(v: string | undefined): string {
+  const s = (v ?? '').trim()
+  if (!s || s === '—' || s.includes('₺') || !/\d/.test(s)) return v ?? ''
+  return s.startsWith('-') ? `-₺${s.slice(1).trim()}` : `₺${s}`
+}
+
+function liraRow<T extends BossReportRow | null>(columns: BossReportColumn[], row: T): T {
+  if (!row) return row
+  const out: BossReportRow = { ...row }
+  for (const c of columns) if (c.kind === 'money' && c.key in out) out[c.key] = withLira(out[c.key])
+  return out as T
+}
+
 function mapResult(key: string, d: Record<string, unknown>): BossReportResult {
   const filterOptions: BossReportResult['filterOptions'] = {}
   if (d.filterOptions && typeof d.filterOptions === 'object') {
@@ -287,14 +301,15 @@ function mapResult(key: string, d: Record<string, unknown>): BossReportResult {
   const sections = Array.isArray(d.sections)
     ? d.sections.map((s, i) => {
         const x = (s ?? {}) as Record<string, unknown>
+        const sectionColumns = mapColumns(x.columns)
         return {
           key: asStr(x.key) || String(i),
           title: asStr(x.title),
           tone: tone(x.tone),
-          columns: mapColumns(x.columns),
-          rows: mapRows(x.rows),
+          columns: sectionColumns,
+          rows: mapRows(x.rows).map((r) => liraRow(sectionColumns, r)),
           boldRows: Array.isArray(x.boldRows) ? x.boldRows.map(Number).filter(Number.isFinite) : [],
-          totalRow: mapRow(x.totalRow),
+          totalRow: liraRow(sectionColumns, mapRow(x.totalRow)),
         }
       })
     : undefined
@@ -308,13 +323,14 @@ function mapResult(key: string, d: Record<string, unknown>): BossReportResult {
           byHour: (densityRaw.byHour as unknown[]).map((n) => Number(n) || 0),
         }
       : undefined
-  const rows = mapRows(d.rows)
+  const columns = mapColumns(d.columns)
+  const rows = mapRows(d.rows).map((r) => liraRow(columns, r))
   return {
     key,
     name: asStr(d.name),
-    columns: mapColumns(d.columns),
+    columns,
     rows,
-    totalRow: mapRow(d.totalRow),
+    totalRow: liraRow(columns, mapRow(d.totalRow)),
     summary: Array.isArray(d.summary)
       ? d.summary.map((c, i) => {
           const x = (c ?? {}) as Record<string, unknown>
@@ -396,7 +412,8 @@ export function parseReportDateTime(s: string | undefined): number {
 
 export function formatReportNumber(n: number, kind: BossReportColumnKind): string {
   if (kind === 'money') {
-    return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
+    const abs = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n))
+    return `${n < 0 ? '-' : ''}₺${abs}`
   }
   return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(n)
 }

@@ -1,23 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
-import {
-  Bell,
-  Signal,
-  CreditCard,
-  LayoutGrid,
-  Flame,
-  MonitorSmartphone,
-  ChevronRight,
-  Type,
-  Palette,
-} from 'lucide-react'
+import { BadgeCheck, Bell, BookUser, Palette, Receipt, Truck, Users, Wallet } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMSwitch } from '@/components/boss/BossMSwitch'
-import { SISTEM_CARDS } from '@/lib/boss-mock'
-import { useBossLoad } from '@/hooks/use-boss-load'
-import { loadSistemHub } from '@/lib/boss-page-data'
+import { ListGroup, ListRow, SectionTitle } from '@/components/boss/ui'
+import { useNativeIos } from '@/hooks/use-native-ios'
 import { bossFetch } from '@/lib/boss-api'
 import {
   onNativeNotifications,
@@ -25,33 +13,16 @@ import {
   setBossNotificationsEnabled,
 } from '@/lib/boss-bridge'
 
-const ICON_MAP: Record<string, React.ElementType> = {
-  type: Type,
-  palette: Palette,
-  signal: Signal,
-  'credit-card': CreditCard,
-  layout: LayoutGrid,
-  flame: Flame,
-  remote: MonitorSmartphone,
-}
-
-const ACCENT_CYCLE = [
-  'text-primary   bg-primary/10',
-  'text-info      bg-info/10',
-  'text-warning   bg-warning/10',
-  'text-danger    bg-danger/10',
-  'text-success   bg-success/10',
-]
+const LEDGER_ROWS = [
+  ['expense', 'Gider', 'Yeni gider kaydı girildiğinde', Receipt],
+  ['cash_book', 'Kasa defteri', 'Kasaya para girişi ve çıkışı', Wallet],
+  ['customer', 'Müşteri', 'Müşteri hesabı hareketleri', BookUser],
+  ['supplier', 'Tedarikçi', 'Tedarikçi ödemeleri ve alımlar', Truck],
+  ['personnel', 'Personel', 'Avans, maaş ve personel işlemleri', Users],
+] as const
 
 export default function BossMSistemPage() {
-  const { data, loading } = useBossLoad(
-    loadSistemHub,
-    {
-      cards: SISTEM_CARDS,
-      source: 'mock',
-    },
-    { cacheKey: 'page:sistem-shell', ttlMs: 600_000, persist: true },
-  )
+  const ios = useNativeIos()
 
   type LedgerCats = {
     expense: boolean
@@ -154,99 +125,65 @@ export default function BossMSistemPage() {
   }
 
   return (
-    <main className="flex flex-col gap-0 pb-8">
-      <BossMPageHeader title="Sistem Ayarları" showBack />
+    <main className="flex flex-col gap-3.5 pb-4">
+      <BossMPageHeader title="Uygulama ayarları" showBack />
 
-      <div className="mx-4 mb-3 flex flex-col rounded-2xl border border-border bg-card px-4 py-4">
-        <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Bell size={22} strokeWidth={1.6} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground leading-tight">Bildirimler</p>
-          </div>
-          <BossMSwitch
-            checked={notificationsEnabled}
-            onChange={(v) => void onToggleNotifications(v)}
-            aria-label="Bildirimler"
-            className={notificationsBusy ? 'opacity-60' : undefined}
-          />
-        </div>
-        {notificationsEnabled ? (
-          <div className="mt-3 space-y-3 border-t border-border pt-3">
-            {(
-              [
-                ['expense', 'Gider'],
-                ['cash_book', 'Kasa defteri'],
-                ['customer', 'Müşteri'],
-                ['supplier', 'Tedarikçi'],
-                ['personnel', 'Personel'],
-              ] as const
-            ).map(([key, label]) => (
-              <div key={key} className="flex items-center justify-between gap-3">
-                <p className="text-sm text-foreground">{label}</p>
-                <BossMSwitch
-                  checked={ledgerCats[key]}
-                  onChange={(v) => void onToggleLedgerCat(key, v)}
-                  aria-label={label}
-                  className={notificationsBusy ? 'opacity-60' : undefined}
-                />
-              </div>
+      <ListGroup className="mx-4">
+        <ListRow
+          icon={Bell}
+          title="Bildirimler"
+          subtitle={notificationsEnabled ? 'Bu telefona bildirim gelir' : 'Bu telefona bildirim gelmez'}
+          value={
+            <BossMSwitch
+              checked={notificationsEnabled}
+              onChange={(v) => void onToggleNotifications(v)}
+              aria-label="Bildirimler"
+              className={notificationsBusy ? 'opacity-60' : undefined}
+            />
+          }
+        />
+      </ListGroup>
+
+      {notificationsEnabled ? (
+        <section>
+          <SectionTitle>Hangi işlemlerde haber verilsin</SectionTitle>
+          <ListGroup className="mx-4">
+            {LEDGER_ROWS.map(([key, label, hint, icon]) => (
+              <ListRow
+                key={key}
+                icon={icon}
+                iconTone="neutral"
+                title={label}
+                subtitle={hint}
+                value={
+                  <BossMSwitch
+                    checked={ledgerCats[key]}
+                    onChange={(v) => void onToggleLedgerCat(key, v)}
+                    aria-label={label}
+                    className={notificationsBusy ? 'opacity-60' : undefined}
+                  />
+                }
+              />
             ))}
-          </div>
-        ) : null}
-      </div>
+          </ListGroup>
+        </section>
+      ) : null}
 
-      <div className="flex flex-col gap-2 px-4">
-        {loading ? (
-          <div className="flex flex-col gap-2 animate-pulse">
-            {[...Array(7)].map((_, i) => (
-              <div key={i} className="h-20 bg-surface-2 rounded-2xl" />
-            ))}
-          </div>
-        ) : (
-          data.cards.map((card, idx) => {
-            const Icon = ICON_MAP[card.icon] ?? Signal
-            const accent = ACCENT_CYCLE[idx % ACCENT_CYCLE.length]
-
-            return (
-              <Link
-                key={card.id}
-                href={card.href}
-                className="flex items-center gap-4 bg-card border border-border rounded-2xl px-4 py-4 active:scale-[0.98] transition-transform"
-              >
-                <div
-                  className={`flex items-center justify-center w-12 h-12 rounded-xl shrink-0 ${accent}`}
-                >
-                  <Icon size={22} strokeWidth={1.6} />
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-foreground leading-tight">
-                      {card.title}
-                    </p>
-                    {card.badge && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-surface-2 text-muted-foreground font-medium shrink-0">
-                        {card.badge}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                    {card.description}
-                  </p>
-                </div>
-
-                <ChevronRight size={16} className="text-muted-foreground shrink-0" />
-              </Link>
-            )
-          })
-        )}
-      </div>
-
-      <p className="text-center text-[11px] text-muted-foreground/40 mt-6 px-4">
-        RestroidBOSS v2.4.1
-      </p>
+      <section>
+        <SectionTitle>Diğer</SectionTitle>
+        <ListGroup className="mx-4">
+          <ListRow icon={Palette} title="Görünüm" subtitle="Yazı boyutu ve vurgu rengi" href="/boss-m/sistem/tema" />
+          {ios ? null : (
+            <ListRow
+              icon={BadgeCheck}
+              iconTone="good"
+              title="Lisanslar"
+              subtitle="Modül ve lisans durumu"
+              href="/boss-m/lisanslar"
+            />
+          )}
+        </ListGroup>
+      </section>
     </main>
   )
 }

@@ -38,7 +38,7 @@ export const BOSS_AI_COMMAND_CATEGORIES: BossAiCommandCategory[] = [
         id: 'day-summary',
         label: 'Bugünü özetle',
         prompt: 'Bugünkü satış, ciro, misafir, iptal ve açık hesap özetini ver.',
-        hint: 'Ciro + operasyon',
+        hint: 'Satış ve günün işleyişi',
       },
       {
         id: 'week-summary',
@@ -66,21 +66,21 @@ export const BOSS_AI_COMMAND_CATEGORIES: BossAiCommandCategory[] = [
         label: 'Finans tavsiyesi',
         prompt:
           'Tam finans özetine bakarak bugünkü durumu yorumla: riskleri söyle ve 2–4 somut aksiyon öner. Ham KPI tekrarlama.',
-        hint: 'Yorum + aksiyon',
+        hint: 'Yorum ve öneri',
       },
       {
         id: 'finance-cost-check',
         label: 'Maliyet kontrolü',
         prompt:
           'Food cost, prime cost ve marjı değerlendir; maliyet açısından dikkat edilmesi gerekenleri ve alım/kontrol aksiyonlarını söyle.',
-        hint: 'Food cost',
+        hint: 'Malzeme maliyeti oranı',
       },
       {
         id: 'finance-consumption',
         label: 'Tüketim uyarısı',
         prompt:
           'Bugünkü stok çıkışı / tüketim önceki günlerden yüksek mi? Yüksek kalemlerde hangi ürünlerin alımlarını kontrol etmemi öner.',
-        hint: 'Stok + alım',
+        hint: 'Stok ve alım',
       },
       {
         id: 'finance-margin',
@@ -99,7 +99,7 @@ export const BOSS_AI_COMMAND_CATEGORIES: BossAiCommandCategory[] = [
         label: 'Haftalık aksiyon',
         prompt:
           'Bu haftayı geçen haftayla karşılaştırıp finans açısından ne yapmam gerektiğini kısa aksiyon listesiyle söyle.',
-        hint: 'WoW + tavsiye',
+        hint: 'Geçen haftaya göre, öneriyle',
       },
     ],
   },
@@ -116,7 +116,7 @@ export const BOSS_AI_COMMAND_CATEGORIES: BossAiCommandCategory[] = [
         id: 'sales-wow',
         label: 'Haftalık karşılaştır',
         prompt: 'Bu hafta ile geçen haftayı satış ve ciro olarak karşılaştır, grafik ver.',
-        hint: 'Trend',
+        hint: 'Gidişat',
       },
       {
         id: 'sales-mom',

@@ -1,8 +1,9 @@
 'use client'
 
+import { bossHaptic } from '@/lib/boss-haptic'
 import { cn } from '@/lib/utils'
 
-/** Panel `panel-switch` benzeri: emerald açık / rose kapalı, beyaz thumb. */
+/** Aç/kapa düğmesi: açıkken yeşil (ya da `danger` ile kırmızı), kapalıyken gri. */
 export function BossMSwitch({
   checked,
   onChange,
@@ -23,21 +24,20 @@ export function BossMSwitch({
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel}
-      onClick={() => onChange(!checked)}
+      onClick={() => {
+        bossHaptic('selection')
+        onChange(!checked)
+      }}
       className={cn(
-        'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors',
-        checked
-          ? danger
-            ? 'border-danger/40 bg-danger'
-            : 'border-success/50 bg-success'
-          : 'border-rose-500/35 bg-rose-500/80',
+        'relative inline-flex h-[1.9rem] !min-h-0 w-[3.2rem] !min-w-0 shrink-0 items-center rounded-full transition-colors',
+        checked ? (danger ? 'bg-danger' : 'bg-success') : 'bg-surface-3',
         className,
       )}
     >
       <span
         className={cn(
-          'pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-white shadow transition-transform',
-          checked ? 'left-[calc(100%-1.375rem)]' : 'left-1',
+          'pointer-events-none absolute top-1/2 h-[1.5rem] w-[1.5rem] -translate-y-1/2 rounded-full bg-card shadow-[0_1px_3px_rgba(16,24,40,0.25)] transition-[left]',
+          checked ? 'left-[calc(100%-1.7rem)]' : 'left-[0.2rem]',
         )}
       />
     </button>

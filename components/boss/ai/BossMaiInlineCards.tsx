@@ -15,16 +15,16 @@ export function AiKpiStrip({
   const [first, ...rest] = rows
   const deltaClass = (sign?: 'up' | 'down' | 'flat') =>
     sign === 'up'
-      ? 'text-[10px] font-medium text-success'
+      ? 'text-[0.72rem] font-medium text-success'
       : sign === 'down'
-        ? 'text-[10px] font-medium text-danger'
-        : 'text-[10px] font-medium text-muted-foreground'
+        ? 'text-[0.72rem] font-medium text-danger'
+        : 'text-[0.72rem] font-medium text-muted-foreground'
 
   return (
-    <div className="rounded-xl border border-border bg-surface-3 overflow-hidden">
+    <div className="overflow-hidden rounded-2xl bg-card">
       {hero && first ? (
-        <div className="px-3 py-3 border-b border-border bg-gradient-to-br from-primary/10 via-surface-3 to-surface-3">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div className="px-3 py-3 border-b border-border/70 bg-primary/5">
+          <p className="boss-eyebrow">
             {first.label}
           </p>
           <div className="mt-1 flex items-baseline gap-2">
@@ -46,12 +46,12 @@ export function AiKpiStrip({
           </div>
         </div>
       ) : null}
-      <div className="divide-y divide-border">
+      <div className="divide-y divide-border/70">
         {(hero ? rest : rows).map((r, i) => (
           <div key={i} className="flex items-center justify-between px-3 py-2.5">
-            <span className="text-xs text-muted-foreground">{r.label}</span>
+            <span className="text-[0.84rem] text-muted-foreground">{r.label}</span>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold tabular-nums text-foreground">{r.value}</span>
+              <span className="text-[0.84rem] font-semibold tabular-nums text-foreground">{r.value}</span>
               {r.delta ? <span className={deltaClass(r.sign)}>{r.delta}</span> : null}
             </div>
           </div>
@@ -78,20 +78,20 @@ export function AiRankedList({
   }[accent]
 
   return (
-    <div className="rounded-xl border border-border bg-surface-3 overflow-hidden">
-      <p className="px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
+    <div className="overflow-hidden rounded-2xl bg-card">
+      <p className="px-3 py-2 boss-eyebrow border-b border-border/70">
         {title}
       </p>
       {rows.map((r, i) => (
-        <div key={i} className="flex items-center gap-3 px-3 py-2.5 border-b border-border last:border-0">
-          <span className={`flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-bold shrink-0 ${accentClass}`}>
+        <div key={i} className="flex items-center gap-3 px-3 py-2.5 border-b border-border/70 last:border-0">
+          <span className={`flex items-center justify-center w-5 h-5 rounded-md text-[0.72rem] font-bold shrink-0 ${accentClass}`}>
             {i + 1}
           </span>
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-foreground truncate">{r.label}</p>
-            <p className="text-[10px] text-muted-foreground">{r.sub}</p>
+            <p className="text-[0.84rem] font-medium text-foreground truncate">{r.label}</p>
+            <p className="text-[0.72rem] text-muted-foreground">{r.sub}</p>
           </div>
-          <span className="text-xs font-semibold text-foreground shrink-0">{r.value}</span>
+          <span className="text-[0.84rem] font-semibold text-foreground shrink-0">{r.value}</span>
         </div>
       ))}
     </div>
@@ -107,11 +107,11 @@ export function AiAlertBanner({
   detail: string
 }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-xl bg-warning/10 border border-warning/25 px-3 py-2.5">
+    <div className="flex items-start gap-2.5 rounded-2xl bg-warning/10 px-3.5 py-3">
       <AlertTriangle size={14} className="text-warning mt-0.5 shrink-0" />
       <div>
-        <p className="text-xs font-semibold text-foreground">{message}</p>
-        <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">{detail}</p>
+        <p className="text-[0.84rem] font-semibold text-foreground">{message}</p>
+        <p className="text-[0.78rem] text-muted-foreground mt-0.5 leading-relaxed">{detail}</p>
       </div>
     </div>
   )

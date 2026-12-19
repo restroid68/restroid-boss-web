@@ -28,9 +28,9 @@ export const DEFAULT_APPEARANCE: BossAppearance = {
  * Eski sm(14) kaldırıldı: sm=eski md, md=eski lg, lg=yeni daha büyük.
  */
 export const FONT_SCALE_PX: Record<FontScale, number> = {
-  sm: 16,
-  md: 18.5,
-  lg: 21,
+  sm: 15,
+  md: 16.5,
+  lg: 18.5,
 }
 
 export const FONT_SCALE_OPTIONS: {
@@ -44,28 +44,7 @@ export const FONT_SCALE_OPTIONS: {
   { id: 'lg', labelTr: 'Büyük', labelEn: 'Large', hintTr: 'Daha okunaklı' },
 ]
 
-/**
- * Kart / yüzey her temada aynı sıcak kömür cam.
- * Tema yalnızca --primary + kenarlık karışımı değiştirir (opak gri-mavi/yeşil/kahve slab yok).
- */
-const GLASS_SURFACE: Record<string, string> = {
-  '--background': '#05070D',
-  '--foreground': '#F4F0E6',
-  '--card': '#16141F',
-  '--card-foreground': '#F4F0E6',
-  '--surface-1': '#16141F',
-  '--surface-2': '#1E1C28',
-  '--surface-3': '#282634',
-  '--popover': '#1A1826',
-  '--popover-foreground': '#F4F0E6',
-  '--secondary': '#1E1C28',
-  '--secondary-foreground': '#C8C0B4',
-  '--muted': '#1A1824',
-  '--muted-foreground': '#A39B8E',
-  '--accent': '#1E1C28',
-  '--accent-foreground': '#F4F0E6',
-  '--boss-glow': '#F5B400',
-}
+/** Açık tema: yüzeyler globals.css'te sabit; vurgu rengi yalnızca --primary'yi değiştirir. */
 
 function glassAccentVars(
   primary: string,
@@ -73,15 +52,8 @@ function glassAccentVars(
   extras: Record<string, string> = {},
 ): Record<string, string> {
   return {
-    ...GLASS_SURFACE,
     '--primary': primary,
     '--primary-foreground': primaryForeground,
-    '--ring': `color-mix(in srgb, ${primary} 55%, transparent)`,
-    '--border': `color-mix(in srgb, ${primary} 28%, rgba(255,255,255,0.10))`,
-    '--input': `color-mix(in srgb, ${primary} 22%, rgba(255,255,255,0.10))`,
-    '--boss-glow-2': primary,
-    '--success': '#22C55E',
-    '--info': '#38BDF8',
     ...extras,
   }
 }
@@ -100,46 +72,43 @@ export const THEME_PRESETS: ThemePreset[] = [
     id: 'blue',
     labelTr: 'Mavi',
     labelEn: 'Blue',
-    swatch: '#2979FF',
-    vars: glassAccentVars('#2979FF', '#F8FAFC'),
+    swatch: '#2456E6',
+    vars: glassAccentVars('#2456E6', '#FFFFFF'),
   },
   {
     id: 'emerald',
     labelTr: 'Yeşil',
     labelEn: 'Green',
-    swatch: '#10B981',
-    vars: glassAccentVars('#10B981', '#042F1E', {
-      '--success': '#10B981',
-      '--info': '#22D3EE',
-    }),
+    swatch: '#0B8A63',
+    vars: glassAccentVars('#0B8A63', '#FFFFFF'),
   },
   {
     id: 'violet',
     labelTr: 'Mor',
     labelEn: 'Violet',
-    swatch: '#8B5CF6',
-    vars: glassAccentVars('#8B5CF6', '#F8FAFC', { '--info': '#A78BFA' }),
+    swatch: '#6D3FE0',
+    vars: glassAccentVars('#6D3FE0', '#FFFFFF'),
   },
   {
     id: 'amber',
-    labelTr: 'Amber',
-    labelEn: 'Amber',
-    swatch: '#F59E0B',
-    vars: glassAccentVars('#F59E0B', '#1C1408', { '--info': '#FBBF24' }),
+    labelTr: 'Turuncu',
+    labelEn: 'Orange',
+    swatch: '#D2600A',
+    vars: glassAccentVars('#D2600A', '#FFFFFF'),
   },
   {
     id: 'rose',
     labelTr: 'Gül',
     labelEn: 'Rose',
-    swatch: '#F43F5E',
-    vars: glassAccentVars('#F43F5E', '#F8FAFC', { '--info': '#FB7185' }),
+    swatch: '#D61F55',
+    vars: glassAccentVars('#D61F55', '#FFFFFF'),
   },
   {
     id: 'cyan',
-    labelTr: 'Camgöbeği',
-    labelEn: 'Cyan',
-    swatch: '#06B6D4',
-    vars: glassAccentVars('#06B6D4', '#042F2E', { '--info': '#22D3EE' }),
+    labelTr: 'Turkuaz',
+    labelEn: 'Teal',
+    swatch: '#0A7E95',
+    vars: glassAccentVars('#0A7E95', '#FFFFFF'),
   },
 ]
 

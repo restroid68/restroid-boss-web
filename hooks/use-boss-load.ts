@@ -14,7 +14,7 @@ export type BossLoadOptions = {
   /** Sayfa/loader cache anahtarı (örn. page:ana). Yoksa loader.name kullanılır. */
   cacheKey?: string
   ttlMs?: number
-  /** Tanım verisi → sessionStorage L2 */
+  /** Son veriyi cihazda sakla (varsayılan: açık). Kişisel/kısa ömürlü veri için false. */
   persist?: boolean
 }
 
@@ -31,13 +31,15 @@ export function useBossLoad<T>(
     options?.cacheKey ||
     (typeof loader === 'function' && loader.name ? `fn:${loader.name}` : undefined)
   const ttlMs = options?.ttlMs ?? BOSS_TTL.kpi
-  const persist = options?.persist ?? false
+  const persist = options?.persist ?? true
 
   const initialPeek = cacheKey ? peekBossCache<T>(cacheKey) : null
 
   const [data, setData] = useState<T>(initialPeek?.data ?? fallback)
   const [loading, setLoading] = useState(!initialPeek)
   const [error, setError] = useState<string | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(initialPeek?.fetchedAt ?? null)
+  const [refreshing, setRefreshing] = useState(false)
 
   const loaderRef = useRef(loader)
   const fallbackRef = useRef(fallback)
@@ -50,6 +52,7 @@ export function useBossLoad<T>(
     (mode: 'hard' | 'soft' = 'hard') => {
       const seq = ++seqRef.current
       if (mode === 'hard') setLoading(true)
+      setRefreshing(true)
 
       const exec = async (): Promise<T> => {
         if (cacheKey) {
@@ -72,6 +75,7 @@ export function useBossLoad<T>(
           if (seq !== seqRef.current) return d
           setData(d)
           setError(null)
+          setUpdatedAt(cacheKey ? (peekBossCache<T>(cacheKey)?.fetchedAt ?? Date.now()) : Date.now())
           return d
         })
         .catch((e) => {
@@ -83,6 +87,7 @@ export function useBossLoad<T>(
         .finally(() => {
           if (seq !== seqRef.current) return
           setLoading(false)
+          setRefreshing(false)
         })
     },
     [cacheKey, ttlMs, persist],
@@ -97,7 +102,8 @@ export function useBossLoad<T>(
       const peek = peekBossCache<T>(cacheKey)
       if (peek) {
         setData(peek.data)
-        setLoading(!peek.fresh)
+        setUpdatedAt(peek.fetchedAt)
+        setLoading(false)
       } else {
         setData(fallbackRef.current)
         setLoading(true)
@@ -106,6 +112,15 @@ export function useBossLoad<T>(
 
     const safeRun = (force = false) => {
       if (cancelled) return
+      // Oturum henüz gelmediyse cihazdaki son veriyi göster; örnek veriyle üzerine yazma.
+      if (!force && cacheKey && !readNativeSession()?.token) {
+        const kept = peekBossCache<T>(cacheKey)
+        if (kept) {
+          setData(kept.data)
+          setLoading(false)
+          return
+        }
+      }
       if (!force && cacheKey) {
         const peek = peekBossCache<T>(cacheKey)
         if (peek?.fresh) {
@@ -167,5 +182,5 @@ export function useBossLoad<T>(
   /** Skeleton göstermeden arka planda yenile (örn. visibilitychange). */
   const reloadSoft = useCallback(() => run('soft'), [run])
 
-  return { data, setData, loading, error, reload, reloadSoft }
+  return { data, setData, loading, error, reload, reloadSoft, updatedAt, refreshing }
 }

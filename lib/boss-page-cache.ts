@@ -1,7 +1,8 @@
 /**
  * Boss SPA katmanlı sayfa cache’i.
  * L1: bellek (TTL + inflight dedupe)
- * L2: sessionStorage — yalnızca tanımlar (katalog, kanal, ödeme…)
+ * L2/L3: sessionStorage + localStorage — sayfa verisinin son hali cihazda kalır;
+ *        uygulama açılınca önce o gösterilir, arkada tazelenir (yalnızca değişen yazılır).
  *
  * Redis Boss Vercel’de yok; ağır API’ler cloud server cache kullanır.
  */
@@ -34,11 +35,39 @@ const L2_PREFIX = 'restroid_boss_pcache:'
 const L3_PREFIX = 'restroid_boss_pcache_persist:'
 
 /** WebView process öldüğünde sessionStorage kaybolur — localStorage yedek */
-const L3_TTL_MS = 24 * 60 * 60 * 1000
+const L3_TTL_MS = 7 * 24 * 60 * 60 * 1000
+/** Tek kayıt bundan büyükse cihaza yazılmaz (localStorage kotası). */
+const PERSIST_MAX_CHARS = 350_000
 
+const LAST_SCOPE_KEY = 'restroid_boss_last_scope'
+let lastScopeMemo: string | null = null
+
+/**
+ * Oturum enjekte edilmeden (uygulama açılışının ilk anı) son işletmenin kapsamı kullanılır;
+ * böylece önbellekteki ekran token beklenmeden çizilir.
+ */
 export function bossCacheScope(): string {
   const s = readNativeSession()
-  return `${s?.restaurantId ?? '_'}|${s?.branchCode ?? '_'}`
+  if (s) {
+    const scope = `${s.restaurantId ?? '_'}|${s.branchCode ?? '_'}`
+    if (scope !== lastScopeMemo) {
+      lastScopeMemo = scope
+      try {
+        localStorage.setItem(LAST_SCOPE_KEY, scope)
+      } catch {
+        /* ignore */
+      }
+    }
+    return scope
+  }
+  if (lastScopeMemo == null) {
+    try {
+      lastScopeMemo = (typeof localStorage !== 'undefined' && localStorage.getItem(LAST_SCOPE_KEY)) || '_|_'
+    } catch {
+      lastScopeMemo = '_|_'
+    }
+  }
+  return lastScopeMemo
 }
 
 function fullKey(logicalKey: string): string {
@@ -58,12 +87,22 @@ function readL3(key: string): CacheEntry | null {
   }
 }
 
-function writeL3(key: string, entry: CacheEntry): void {
+function writeL3(key: string, entry: CacheEntry, raw?: string): void {
   if (typeof localStorage === 'undefined') return
   try {
-    localStorage.setItem(L3_PREFIX + key, JSON.stringify(entry))
+    localStorage.setItem(L3_PREFIX + key, raw ?? JSON.stringify(entry))
   } catch {
-    /* quota */
+    // Kota doldu: eski sayfa kayıtlarını boşalt (yeniden dolar).
+    try {
+      const keys: string[] = []
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i)
+        if (k?.startsWith(L3_PREFIX)) keys.push(k)
+      }
+      for (const k of keys) localStorage.removeItem(k)
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -82,13 +121,21 @@ function readL2(key: string): CacheEntry | null {
 }
 
 function writeL2(key: string, entry: CacheEntry): void {
-  if (typeof sessionStorage === 'undefined') return
+  let raw: string
   try {
-    sessionStorage.setItem(L2_PREFIX + key, JSON.stringify(entry))
+    raw = JSON.stringify(entry)
   } catch {
-    /* quota */
+    return
   }
-  writeL3(key, entry)
+  if (raw.length > PERSIST_MAX_CHARS) return
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      sessionStorage.setItem(L2_PREFIX + key, raw)
+    } catch {
+      /* quota */
+    }
+  }
+  writeL3(key, entry, raw)
 }
 
 function removeL2ByPrefix(scopePrefix: string): void {
@@ -120,6 +167,8 @@ function removeL2ByPrefix(scopePrefix: string): void {
 
 export type PeekResult<T> = {
   data: T
+  /** Verinin sunucudan alındığı an (ms). */
+  fetchedAt: number
   fresh: boolean
   stale: boolean
 }
@@ -156,7 +205,7 @@ export function peekBossCache<T>(logicalKey: string): PeekResult<T> | null {
     memory.delete(key)
     return null
   }
-  return { data: entry.data as T, fresh, stale: !fresh }
+  return { data: entry.data as T, fetchedAt: entry.fetchedAt, fresh, stale: !fresh }
 }
 
 export function setBossCache<T>(
@@ -227,6 +276,23 @@ export function invalidateBossCache(logicalKeyPrefix?: string): void {
     }
   }
   emitBossCacheInvalidated(logicalKeyPrefix)
+}
+
+/**
+ * Aşağı çekip yenile: kayıtları silmeden «bayat» işaretler ve açık sayfalara haber verir.
+ * Ekrandaki veri yerinde kalır, yenisi gelince değişir.
+ */
+export async function refreshBossCache(): Promise<void> {
+  const scope = `${bossCacheScope()}::`
+  for (const [k, e] of memory) {
+    if (k.startsWith(scope)) e.expiresAt = 0
+  }
+  emitBossCacheInvalidated('')
+  await new Promise((r) => setTimeout(r, 700))
+  const started = Date.now()
+  while (inflight.size > 0 && Date.now() - started < 8000) {
+    await new Promise((r) => setTimeout(r, 120))
+  }
 }
 
 function emitBossCacheInvalidated(logicalKeyPrefix: string): void {

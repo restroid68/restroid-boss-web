@@ -2,7 +2,21 @@
 
 import { useEffect, useRef, useState, useCallback, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { Sparkles, Volume2, VolumeX, X } from 'lucide-react'
+import {
+  Banknote,
+  CalendarRange,
+  Check,
+  CircleSlash,
+  Sparkles,
+  Trophy,
+  UserRound,
+  Volume2,
+  VolumeX,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
+import { BossMBottomSheet } from '@/components/boss/BossMBottomSheet'
+import { Card, SectionTitle } from '@/components/boss/ui'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMaiDailySummaryCard } from '@/components/boss/ai/BossMaiDailySummaryCard'
 import { BossMaiChatBubble } from '@/components/boss/ai/BossMaiChatBubble'
@@ -145,7 +159,7 @@ function productDraftCard(
           type="button"
           disabled={confirming}
           onClick={onConfirm}
-          className="w-full h-10 rounded-xl border border-primary/40 bg-primary/15 text-sm font-medium text-primary disabled:opacity-50"
+          className="boss-press h-12 w-full rounded-[0.9rem] bg-primary text-[0.92rem] font-semibold text-primary-foreground disabled:opacity-50"
         >
           {confirming ? 'Kaydediliyor…' : 'Onayla ve kaydet'}
         </button>
@@ -181,14 +195,14 @@ function bulkDraftCard(
         detail={detailText || '—'}
       />
       {opts.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {opts.slice(0, 12).map((o) => (
             <button
               key={o.id}
               type="button"
               disabled={confirming}
               onClick={() => onPickOption?.(o.label)}
-              className="rounded-lg border border-border bg-surface-2 px-2 py-1 text-[11px] text-foreground active:bg-primary/15"
+              className="rounded-full bg-surface-2 px-3.5 text-[0.82rem] font-medium text-foreground active:bg-primary/15"
             >
               {o.label}
             </button>
@@ -200,7 +214,7 @@ function bulkDraftCard(
           type="button"
           disabled={confirming}
           onClick={onConfirm}
-          className="h-10 w-full rounded-xl border border-primary/40 bg-primary/15 text-sm font-medium text-primary disabled:opacity-50"
+          className="boss-press h-12 w-full rounded-[0.9rem] bg-primary text-[0.92rem] font-semibold text-primary-foreground disabled:opacity-50"
         >
           {confirming ? 'Uygulanıyor…' : 'Onayla ve uygula'}
         </button>
@@ -210,7 +224,7 @@ function bulkDraftCard(
           type="button"
           disabled={confirming}
           onClick={onUndo}
-          className="h-10 w-full rounded-xl border border-warning/40 bg-warning/10 text-sm font-medium text-warning disabled:opacity-50"
+          className="boss-press h-12 w-full rounded-[0.9rem] bg-warning/12 text-[0.92rem] font-semibold text-warning disabled:opacity-50"
         >
           Son işlemi geri al
         </button>
@@ -256,13 +270,13 @@ function buildAssistantCard(
 }
 
 /** İlk açılışta tek dokunuşla sorulabilen örnekler. */
-const STARTERS = [
-  'Bugün ne kadar ciro yaptık?',
-  'Bu hafta en çok satan 10 ürün',
-  'Bugün yapılan iptal ve ikramlar',
-  'Bu ay geçen aya göre nasıl gidiyor?',
-  'Hangi garson en çok satış yaptı?',
-  'Kasada ve bankada ne kadar para var?',
+const STARTERS: Array<{ text: string; icon: LucideIcon }> = [
+  { text: 'Bugün ne kadar ciro yaptık?', icon: Banknote },
+  { text: 'Bu hafta en çok satan 10 ürün', icon: Trophy },
+  { text: 'Bugün yapılan iptal ve ikramlar', icon: CircleSlash },
+  { text: 'Bu ay geçen aya göre nasıl gidiyor?', icon: CalendarRange },
+  { text: 'Hangi garson en çok satış yaptı?', icon: UserRound },
+  { text: 'Kasada ve bankada ne kadar para var?', icon: Wallet },
 ]
 
 const WELCOME: ChatMessage = {
@@ -568,23 +582,17 @@ export default function BossMaiPage() {
       ? 'cloud'
       : 'device'
 
+  const empty = messages.length === 1 && !thinking
+  // Karşılama balonu boş ekranda büyük karşılama olarak gösterilir.
+  const shown = messages.filter((m) => m.id !== WELCOME.id)
+
   return (
-    <div
-      className={cn(
-        'flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent',
-        !keyboardOpen && 'pb-1',
-      )}
-      style={
-        keyboardOpen && keyboardInset > 0
-          ? { paddingBottom: Math.max(0, keyboardInset - 8) }
-          : undefined
-      }
-    >
+    <div className="flex min-h-full flex-1 flex-col">
       <BossMPageHeader
-        title="Restroid AI"
-        showBack
+        title="Asistan"
         trailing={
-          <div className="flex items-center gap-2">
+          <>
+            <BossAiTokenChip />
             <button
               type="button"
               onClick={() => void toggleTts()}
@@ -594,90 +602,87 @@ export default function BossMaiPage() {
                 ttsMode === 'off'
                   ? 'Ses kapalı'
                   : ttsMode === 'free'
-                    ? 'Ücretsiz ses açık'
-                    : 'Gelişmiş ses açık'
+                    ? 'Cihaz sesi açık'
+                    : 'Doğal ses açık'
               }
               className={cn(
-                'flex h-11 w-11 items-center justify-center rounded-xl border transition-colors',
-                ttsMode !== 'off'
-                  ? 'border-primary/40 bg-primary/15 text-primary'
-                  : 'border-border bg-card/80 text-muted-foreground',
+                'flex h-11 w-11 items-center justify-center rounded-full shadow-[var(--boss-shadow-card)] transition-colors',
+                ttsMode !== 'off' ? 'bg-primary text-primary-foreground' : 'bg-card text-ink-soft active:bg-surface-2',
               )}
             >
-              {ttsMode !== 'off' ? (
-                <Volume2 size={20} strokeWidth={1.8} />
-              ) : (
-                <VolumeX size={20} strokeWidth={1.8} />
-              )}
+              {ttsMode !== 'off' ? <Volume2 size={19} strokeWidth={2} /> : <VolumeX size={19} strokeWidth={2} />}
             </button>
-            <BossAiTokenChip />
-          </div>
+          </>
         }
       />
 
-      <div className="flex-1 overflow-y-auto px-0 py-2 space-y-1">
-        <BossMaiDailySummaryCard />
-
-        <div className="flex flex-col gap-4 px-4 pt-1 pb-2">
-          {messages.map((msg) => (
-            <BossMaiChatBubble key={msg.id} message={msg} ttsVoice={ttsVoice} />
-          ))}
-
-          {!thinking && messages.length === 1 && (
-            <div className="flex flex-col gap-2 pl-9">
-              {STARTERS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => void handleSend(s)}
-                  className="rounded-2xl border border-border bg-card px-3.5 py-2.5 text-left text-[13px] font-medium text-foreground active:bg-surface-2"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {!thinking && suggestions.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pl-9">
-              {suggestions.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => void handleSend(s)}
-                  className="rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[12px] font-medium text-primary active:bg-primary/20"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {thinking && (
-            <div className="flex items-center gap-2.5">
-              <span className="flex items-center justify-center w-7 h-7 rounded-xl bg-primary/15 shrink-0">
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" className="text-primary">
-                  <path
-                    d="M8 1v3M8 12v3M1 8h3M12 8h3M3.05 3.05l2.12 2.12M10.83 10.83l2.12 2.12M3.05 12.95l2.12-2.12M10.83 5.17l2.12-2.12"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                  />
-                </svg>
+      <div className="flex flex-1 flex-col gap-4 pb-3 pt-1">
+        {empty ? (
+          <>
+            <div className="flex items-start gap-3 px-5 pt-1">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Sparkles size={21} strokeWidth={2} />
               </span>
-              <div className="flex flex-col gap-1 bg-surface-2 border border-border/60 rounded-2xl rounded-bl-sm px-3.5 py-2.5 min-w-[140px]">
-                <span className="text-[11px] font-medium text-muted-foreground">Hesaplanıyor…</span>
-                <div className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce [animation-delay:0ms]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce [animation-delay:150ms]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-bounce [animation-delay:300ms]" />
-                </div>
+              <div className="min-w-0">
+                <p className="text-[1.05rem] font-semibold leading-snug text-foreground">Ne öğrenmek istersiniz?</p>
+                <p className="mt-0.5 text-[0.84rem] leading-relaxed text-muted-foreground">
+                  Satış, gider, stok, kurye ve cari hesaplar hakkında yazarak ya da mikrofona basıp konuşarak
+                  sorabilirsiniz.
+                </p>
               </div>
             </div>
-          )}
 
-          <div ref={bottomRef} />
-        </div>
+            <BossMaiDailySummaryCard />
+
+            <div>
+              <SectionTitle>Hemen sorun</SectionTitle>
+              <div className="grid grid-cols-2 gap-2.5 px-4">
+                {STARTERS.map(({ text, icon: Icon }) => (
+                  <Card key={text} onClick={() => void handleSend(text)} className="flex min-h-[6.2rem] flex-col gap-2.5 p-3.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-[0.7rem] bg-primary/10 text-primary">
+                      <Icon size={18} strokeWidth={2} />
+                    </span>
+                    <span className="text-[0.88rem] font-medium leading-snug text-foreground">{text}</span>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col gap-4 px-4 pt-1">
+            {shown.map((msg) => (
+              <BossMaiChatBubble key={msg.id} message={msg} ttsVoice={ttsVoice} />
+            ))}
+
+            {!thinking && suggestions.length > 0 && (
+              <div className="flex flex-col items-start gap-2">
+                {suggestions.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => void handleSend(s)}
+                    className="boss-press rounded-full bg-primary/10 px-4 py-2 text-left text-[0.84rem] font-medium text-primary active:bg-primary/20"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {thinking && (
+              <div className="flex w-fit items-center gap-2.5 rounded-[1.25rem] rounded-bl-md bg-card px-4 py-3" role="status">
+                <span className="flex items-center gap-1" aria-hidden>
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary/70 [animation-delay:0ms]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary/70 [animation-delay:150ms]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary/70 [animation-delay:300ms]" />
+                </span>
+                <span className="text-[0.84rem] font-medium text-muted-foreground">Hesaplanıyor…</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div ref={bottomRef} />
       </div>
 
       <BossMaiComposer
@@ -686,6 +691,7 @@ export default function BossMaiPage() {
         favorites={favorites}
         onOpenCommands={() => setCommandsOpen(true)}
         onRemoveFavorite={removeFavorite}
+        bottomOffset={keyboardOpen && keyboardInset > 0 ? keyboardInset : 0}
       />
 
       <BossMaiCommandSheet
@@ -699,80 +705,77 @@ export default function BossMaiPage() {
         }}
       />
 
-      {voiceSheetOpen && (
-        <div
-          className="boss-over-native-nav flex flex-col justify-end bg-black/50"
-          onClick={() => setVoiceSheetOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-label="Sesli okuma türü"
-            className="rounded-t-2xl border-t border-border bg-background px-4 pt-4 pb-6 space-y-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-foreground">Sesli okuma</p>
-              <button
-                type="button"
-                onClick={() => setVoiceSheetOpen(false)}
-                aria-label="Kapat"
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground active:bg-surface-2"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => void chooseVoice('free')}
-              className={cn(
-                'flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors',
-                preferredVoice === 'free'
-                  ? 'border-primary/40 bg-primary/10'
-                  : 'border-border bg-card/80 active:bg-surface-2',
-              )}
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success">
-                <Volume2 size={18} strokeWidth={1.8} />
-              </span>
-              <span className="flex flex-col">
-                <span className="text-sm font-semibold text-foreground">Cihaz sesi</span>
-                <span className="text-[12px] text-muted-foreground">
-                  Telefonun kendi sesiyle okur.
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void chooseVoice('premium')}
-              disabled={voiceSheetBusy}
-              className={cn(
-                'flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors',
-                preferredVoice === 'premium'
-                  ? 'border-primary/40 bg-primary/10'
-                  : 'border-border bg-card/80 active:bg-surface-2',
-                voiceSheetBusy && 'opacity-60',
-              )}
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                <Sparkles size={18} strokeWidth={1.8} />
-              </span>
-              <span className="flex flex-col">
-                <span className="text-sm font-semibold text-foreground">Doğal ses</span>
-                <span className="text-[12px] text-muted-foreground">
-                  {iosNative ? 'Daha doğal bir sesle okur.' : 'Daha doğal bir sesle okur; AI token bakiyesinden kullanır.'}
-                </span>
-              </span>
-            </button>
-            {voiceSheetNote ? (
-              <p className="rounded-xl border border-border bg-card/80 px-3 py-2 text-[12px] text-muted-foreground" role="status">
-                {voiceSheetNote}
-              </p>
-            ) : null}
-          </div>
+      <BossMBottomSheet
+        open={voiceSheetOpen}
+        title="Sesli okuma"
+        subtitle="Yanıtlar hangi sesle okunsun?"
+        onClose={() => setVoiceSheetOpen(false)}
+        compact
+      >
+        <div className="flex flex-col gap-2.5 pb-2">
+          <VoiceOption
+            icon={Volume2}
+            title="Cihaz sesi"
+            detail="Telefonun kendi sesiyle okur."
+            selected={preferredVoice === 'free'}
+            onClick={() => void chooseVoice('free')}
+          />
+          <VoiceOption
+            icon={Sparkles}
+            title="Doğal ses"
+            detail={
+              iosNative ? 'Daha doğal bir sesle okur.' : 'Daha doğal bir sesle okur; token bakiyesinden kullanır.'
+            }
+            selected={preferredVoice === 'premium'}
+            disabled={voiceSheetBusy}
+            onClick={() => void chooseVoice('premium')}
+          />
+          {voiceSheetNote ? (
+            <p className="rounded-xl bg-warning/10 px-3.5 py-2.5 text-[0.8rem] text-warning" role="status">
+              {voiceSheetNote}
+            </p>
+          ) : null}
         </div>
-      )}
+      </BossMBottomSheet>
     </div>
+  )
+}
+
+function VoiceOption({
+  icon: Icon,
+  title,
+  detail,
+  selected,
+  disabled,
+  onClick,
+}: {
+  icon: LucideIcon
+  title: string
+  detail: string
+  selected: boolean
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={selected}
+      className={cn(
+        'boss-press flex w-full items-center gap-3 rounded-2xl border-2 bg-card px-3.5 py-3 text-left',
+        selected ? 'border-primary' : 'border-transparent',
+        disabled && 'opacity-60',
+      )}
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.8rem] bg-primary/10 text-primary">
+        <Icon size={19} strokeWidth={2} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[0.95rem] font-semibold text-foreground">{title}</span>
+        <span className="mt-0.5 block text-[0.78rem] leading-snug text-muted-foreground">{detail}</span>
+      </span>
+      {selected ? <Check size={19} className="shrink-0 text-primary" strokeWidth={2.4} /> : null}
+    </button>
   )
 }
