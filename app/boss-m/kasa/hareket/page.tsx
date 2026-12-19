@@ -33,7 +33,7 @@ import {
   createFinanceAccount,
   type ExpenseCategoryOption,
 } from '@/lib/boss-page-data'
-import { parseMoneyTR } from '@/lib/boss-money'
+import { parseMoneyTR, withCurrencyTR } from '@/lib/boss-money'
 import { bossHaptic } from '@/lib/boss-haptic'
 import { cn } from '@/lib/utils'
 
@@ -183,7 +183,7 @@ export default function BossMHareketPage() {
             icon={ACC_ICON[acc.type] ?? Wallet}
             iconTone={active ? 'primary' : 'neutral'}
             title={acc.name}
-            subtitle={`Bakiye ${acc.currency || '₺'}${acc.balance}`}
+            subtitle={`Bakiye ${withCurrencyTR(acc.balance, acc.currency)}`}
             value={active ? <Check size={20} strokeWidth={2.6} className="text-primary" /> : undefined}
             chevron={false}
             onClick={() => onPick(acc.id)}

@@ -9,7 +9,7 @@ import { Bone, ListGroup, ListRow, SectionTitle, type BossTone } from '@/compone
 import type { ZReport } from '@/lib/boss-mock'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadZReportsPage } from '@/lib/boss-page-data'
-import { formatMoneyTR } from '@/lib/boss-money'
+import { liraTR } from '@/lib/boss-money'
 
 const hasAmount = (label: string) => parseInt(label.replace(/\D/g, ''), 10) > 0
 const isDiff = (n: number) => Math.abs(n) > 0.009
@@ -30,12 +30,12 @@ function ZDetailSheet({ report, onClose }: { report: ZReport; onClose: () => voi
     },
     {
       label: 'Kasa sayım farkı',
-      value: `₺${formatMoneyTR(report.cashCountDifference, 2)}`,
+      value: liraTR(report.cashCountDifference, 2),
       tone: isDiff(report.cashCountDifference) ? ('warn' as const) : undefined,
     },
     {
       label: 'Nakit vardiya farkı',
-      value: `₺${formatMoneyTR(report.cashShiftVariance, 2)}`,
+      value: liraTR(report.cashShiftVariance, 2),
       tone: isDiff(report.cashShiftVariance) ? ('warn' as const) : undefined,
     },
   ]
@@ -44,7 +44,7 @@ function ZDetailSheet({ report, onClose }: { report: ZReport; onClose: () => voi
     <BossMBottomSheet open title={/^Z/i.test(report.zNo) ? `${report.zNo} raporu` : `Z raporu ${report.zNo}`} subtitle={`${report.date} · ${report.time}`} onClose={onClose}>
       <div className="rounded-2xl bg-surface-2/70 p-4">
         <p className="text-[0.8rem] font-medium text-muted-foreground">Toplam ciro</p>
-        <p className="mt-1 text-[2rem] font-bold leading-tight tracking-tight tabular-nums text-foreground">
+        <p className="mt-1 text-right text-[2rem] font-bold leading-tight tracking-tight tabular-nums text-foreground">
           {report.total}
         </p>
       </div>

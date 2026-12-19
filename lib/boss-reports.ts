@@ -3,6 +3,7 @@
  * Kaynak: /api/{orders|accounting|stock}/fixed-reports (+ /[key]/run).
  */
 
+import { withCurrencyTR } from '@/lib/boss-money'
 import { bossFetch } from '@/lib/boss-api'
 import { readNativeSession } from '@/lib/boss-bridge'
 import { BOSS_TTL, withBossCache } from '@/lib/boss-page-cache'
@@ -270,11 +271,16 @@ function tone(v: unknown): BossReportTone {
   return TONES.includes(v as BossReportTone) ? (v as BossReportTone) : 'sky'
 }
 
-/** Tutarı uygulamanın geri kalanıyla aynı yazar: "1.240,00" → "₺1.240,00", "-90,00" → "-₺90,00". */
+/** Tutarı uygulamanın geri kalanıyla aynı yazar: "1.240,00" → "1.240,00 ₺", "-90,00" → "-90,00 ₺". */
 function withLira(v: string | undefined): string {
   const s = (v ?? '').trim()
   if (!s || s === '—' || s.includes('₺') || !/\d/.test(s)) return v ?? ''
-  return s.startsWith('-') ? `-₺${s.slice(1).trim()}` : `₺${s}`
+  return withCurrencyTR(s.replace(/^-\s+/, '-'))
+}
+
+/** Özet kartında sütun türü gelmez: tutarlar hep iki kuruş haneli, adetler tam sayıdır. */
+function liraSummary(v: string): string {
+  return /^-?[\d.]+,\d{2}$/.test(v.trim()) ? withLira(v) : v
 }
 
 function liraRow<T extends BossReportRow | null>(columns: BossReportColumn[], row: T): T {
@@ -337,7 +343,7 @@ function mapResult(key: string, d: Record<string, unknown>): BossReportResult {
           return {
             key: asStr(x.key) || String(i),
             label: asStr(x.label),
-            value: asStr(x.value),
+            value: liraSummary(asStr(x.value)),
             tone: tone(x.tone),
           }
         })
@@ -413,7 +419,7 @@ export function parseReportDateTime(s: string | undefined): number {
 export function formatReportNumber(n: number, kind: BossReportColumnKind): string {
   if (kind === 'money') {
     const abs = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n))
-    return `${n < 0 ? '-' : ''}₺${abs}`
+    return withCurrencyTR(`${n < 0 ? '-' : ''}${abs}`)
   }
   return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(n)
 }

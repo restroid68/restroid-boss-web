@@ -77,6 +77,14 @@ export type BossUnitKind = 'piece' | 'mass'
 
 export type BossCategoryOption = { id: string; name: string; label: string }
 export type BossNamedOption = { id: string; name: string }
+/** Ürün tercih grubu: satışta sorulan seçenekler ve seçim kuralı. */
+export type BossPreferenceGroupOption = BossNamedOption & {
+  type: 'single' | 'multi' | 'removable'
+  required: boolean
+  min: number | null
+  max: number | null
+  options: string[]
+}
 export type BossMenuGroupOption = { id: string; name: string }
 export type BossAllergenOption = { id: string; name: string }
 export type BossGalleryItem = { id: string; thumb: string; large: string }
@@ -86,7 +94,7 @@ export type BossProductEditorLookups = {
   areas: BossProductionAreaOption[]
   categories: BossCategoryOption[]
   menuGroups: BossMenuGroupOption[]
-  preferenceGroups: BossNamedOption[]
+  preferenceGroups: BossPreferenceGroupOption[]
   allergens: BossAllergenOption[]
   channelLabels: Record<string, string>
   visibleChannelIds: ChannelCode[]
@@ -143,6 +151,10 @@ export function productKindOf(row: BossProductRow | null | undefined): BossProdu
   return str(row?.productType) === 'menu' ? 'menu' : 'item'
 }
 
+/**
+ * Sunucuya yazılan fiyat metni. Ekrandaki "1.240 ₺" biçiminden bilerek ayrıdır: panel ve kasa tarafı
+ * katalog fiyatını "₺1.240,00" olarak saklar, bazı okuyucular yalnızca baştaki ₺'yi temizler.
+ */
 export function moneyForSave(n: number): string {
   return `₺${formatMoneyTR(n, 2)}`
 }
@@ -258,6 +270,22 @@ function namedOptions(raw: unknown[]): BossNamedOption[] {
     .filter((x): x is BossNamedOption => x != null)
 }
 
+function preferenceOptions(raw: unknown[]): BossPreferenceGroupOption[] {
+  const byId = new Map(raw.map((r) => [str(asMap(r)?.id ?? asMap(r)?.uuid), asMap(r) ?? {}]))
+  return namedOptions(raw).map((g) => {
+    const m = byId.get(g.id) ?? {}
+    const type = str(m.preferenceType)
+    return {
+      ...g,
+      type: type === 'multi' || type === 'removable' ? type : 'single',
+      required: m.isRequired === true,
+      min: Number(m.minSelections) || null,
+      max: Number(m.maxSelections) || null,
+      options: asList(m.optionNames).map((o) => str(o)).filter(Boolean),
+    }
+  })
+}
+
 export async function loadProductEditorLookups(): Promise<BossProductEditorLookups> {
   const empty: BossProductEditorLookups = {
     taxes: [],
@@ -278,7 +306,7 @@ export async function loadProductEditorLookups(): Promise<BossProductEditorLooku
     loadKanallarPage(),
     bossFetch<unknown>('/api/product-categories'),
     bossFetch<unknown>('/api/menu-selection-groups'),
-    bossFetch<unknown>('/api/product-preferences'),
+    bossFetch<unknown>('/api/product-preferences', { query: { withOptionNames: '1' } }),
     bossFetch<unknown>('/api/definitions/allergens'),
   ])
 
@@ -301,7 +329,7 @@ export async function loadProductEditorLookups(): Promise<BossProductEditorLooku
       asMap(prefRes.data)?.rows ??
       prefRes.data,
   )
-  const preferenceGroups = namedOptions(prefRaw)
+  const preferenceGroups = preferenceOptions(prefRaw)
 
   const algMap = asMap(algRes.data)
   const allergens: BossAllergenOption[] = asList(

@@ -24,7 +24,7 @@ import { ListGroup, ListRow, SectionTitle, TONE_SOFT, UpdatedAt, type BossTone }
 import type { Account, LedgerEntry } from '@/lib/boss-mock'
 import { loadKasaDashboard, loadKasaLedger } from '@/lib/boss-p0-data'
 import { createFinanceAccount } from '@/lib/boss-page-data'
-import { formatMoneyTR, parseDisplayMoneyTR } from '@/lib/boss-money'
+import { formatMoneyTR, parseDisplayMoneyTR, withCurrencyTR } from '@/lib/boss-money'
 import { bossHaptic } from '@/lib/boss-haptic'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { cn } from '@/lib/utils'
@@ -193,12 +193,11 @@ export default function BossMCashPage() {
           </p>
           <UpdatedAt at={updatedAt} refreshing={refreshing} />
         </div>
-        <p className="mt-1 text-[2.3rem] font-bold leading-tight tracking-tight tabular-nums text-foreground">
-          {currency}
-          {singleCurrency && accounts.length > 1 ? formatMoneyTR(total, 2) : account.balance}
+        <p className="mt-1 text-right text-[2.3rem] font-bold leading-tight tracking-tight tabular-nums text-foreground">
+          {withCurrencyTR(singleCurrency && accounts.length > 1 ? formatMoneyTR(total, 2) : account.balance, currency)}
         </p>
         {singleCurrency && accounts.length > 1 ? (
-          <p className="mt-0.5 text-[0.8rem] text-muted-foreground">{accounts.length} hesabın toplamı</p>
+          <p className="mt-0.5 text-right text-[0.8rem] text-muted-foreground">{accounts.length} hesabın toplamı</p>
         ) : null}
 
         <Link
@@ -253,7 +252,7 @@ export default function BossMCashPage() {
                 iconTone={active ? 'primary' : 'neutral'}
                 title={acc.name}
                 subtitle={ACCOUNT_KIND[acc.type]}
-                value={`${acc.currency || '₺'}${acc.balance}`}
+                value={withCurrencyTR(acc.balance, acc.currency)}
                 valueSub={
                   active ? (
                     <span className="inline-flex items-center gap-0.5 font-semibold text-primary">

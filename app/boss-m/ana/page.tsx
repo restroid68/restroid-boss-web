@@ -39,7 +39,7 @@ import { readNativeSession } from '@/lib/boss-bridge'
 import { emptyAnaDayDigest } from '@/lib/boss-day-digest'
 import { ANA_KPIS } from '@/lib/boss-mock'
 import { emptyOwnerBrief, loadAnaDashboard, type AnaDashboardData, type AnaFinanceRow } from '@/lib/boss-p0-data'
-import { formatMoneyTR } from '@/lib/boss-api'
+import { liraTR } from '@/lib/boss-money'
 import { bossReportHref } from '@/lib/boss-reports'
 import { cn } from '@/lib/utils'
 
@@ -140,8 +140,8 @@ export default function BossOzetPage() {
             Detay <ChevronRight size={15} />
           </span>
         </div>
-        <p className="mt-1.5 text-[2.5rem] font-bold leading-none tracking-tight tabular-nums">{d.netLabel}</p>
-        <div className="mt-2.5 min-h-[1.4rem]">
+        <p className="mt-1.5 text-right text-[2.5rem] font-bold leading-none tracking-tight tabular-nums">{d.netLabel}</p>
+        <div className="mt-2.5 min-h-[1.4rem] text-right">
           {d.deltaPct != null ? (
             <Delta pct={d.deltaPct} base={isToday ? 'düne göre' : 'önceki güne göre'} onDark />
           ) : (
@@ -150,14 +150,14 @@ export default function BossOzetPage() {
             </span>
           )}
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/18 pt-3.5">
-          <div>
-            <p className="text-[0.72rem] text-white/70">Tahsil edilen</p>
-            <p className="mt-0.5 text-[1.05rem] font-semibold tabular-nums">{d.closedLabel}</p>
+        <div className="mt-4 flex flex-col gap-2 border-t border-white/18 pt-3.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[0.8rem] text-white/80">Tahsil edilen</p>
+            <p className="text-right text-[1.05rem] font-semibold tabular-nums">{d.closedLabel}</p>
           </div>
-          <div>
-            <p className="text-[0.72rem] text-white/70">Açık hesap</p>
-            <p className="mt-0.5 text-[1.05rem] font-semibold tabular-nums">{d.openLabel}</p>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[0.8rem] text-white/80">Açık hesap</p>
+            <p className="text-right text-[1.05rem] font-semibold tabular-nums">{d.openLabel}</p>
           </div>
         </div>
         {d.collectPct != null ? (
@@ -199,10 +199,10 @@ export default function BossOzetPage() {
                 <span className="text-[0.76rem] font-medium text-muted-foreground">{s.label}</span>
                 <ChevronRight size={15} className="-mr-1 text-muted-foreground/60" />
               </div>
-              <p className={cn('mt-1 text-[1.3rem] font-bold leading-tight tracking-tight tabular-nums', TONE_TEXT[toneOf(s.tone)])}>
+              <p className={cn('mt-1 text-right text-[1.3rem] font-bold leading-tight tracking-tight tabular-nums', TONE_TEXT[toneOf(s.tone)])}>
                 {s.value}
               </p>
-              {s.hint ? <p className="mt-0.5 truncate text-[0.7rem] text-muted-foreground">{s.hint}</p> : null}
+              {s.hint ? <p className="mt-0.5 truncate text-right text-[0.7rem] text-muted-foreground">{s.hint}</p> : null}
             </Card>
           ))}
         </div>
@@ -221,8 +221,8 @@ export default function BossOzetPage() {
           {d.losses.map((l) => (
             <div key={l.kind} className={cn('rounded-xl px-2.5 py-2.5', l.amount > 0 ? TONE_SOFT[toneOf(l.tone) === 'neutral' ? 'warn' : toneOf(l.tone)] : 'bg-surface-2')}>
               <p className="text-[0.7rem] font-medium opacity-80">{l.label}</p>
-              <p className="mt-0.5 truncate text-[0.98rem] font-bold tabular-nums">{l.amountLabel}</p>
-              <p className="text-[0.66rem] opacity-75">{l.count > 0 ? `${l.count} işlem` : 'yok'}</p>
+              <p className="mt-0.5 truncate text-right text-[0.98rem] font-bold tabular-nums">{l.amountLabel}</p>
+              <p className="text-right text-[0.66rem] opacity-75">{l.count > 0 ? `${l.count} işlem` : 'yok'}</p>
             </div>
           ))}
         </div>
@@ -246,7 +246,7 @@ export default function BossOzetPage() {
         <Card href={ozetDetailHref('kanal')} className="mx-4">
           <CardHead title="Satış kanalları" more />
           <BarList
-            rows={channels.map((c) => ({ key: c.key, label: c.label, valueLabel: `₺${formatMoneyTR(c.amount)}`, share: c.share }))}
+            rows={channels.map((c) => ({ key: c.key, label: c.label, valueLabel: liraTR(c.amount), share: c.share }))}
             max={5}
             tone="good"
           />

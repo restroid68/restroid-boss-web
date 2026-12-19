@@ -8,7 +8,7 @@ import { Bone, Card, ListGroup, ListRow, SectionTitle, Segmented } from '@/compo
 import type { FirePeriod, FireEntry, StokWarehouse } from '@/lib/boss-mock'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadFirePage } from '@/lib/boss-page-data'
-import { formatMoneyTR, parseDisplayMoneyTR } from '@/lib/boss-money'
+import { liraTR, parseDisplayMoneyTR } from '@/lib/boss-money'
 
 function warehouseName(id: string, warehouses: StokWarehouse[]) {
   return warehouses.find((w) => w.id === id)?.name ?? ''
@@ -22,7 +22,7 @@ const PERIODS: Array<{ id: FirePeriod; label: string }> = [
 
 function totalAmount(entries: FireEntry[]): string {
   const total = entries.reduce((sum, e) => sum + parseDisplayMoneyTR(e.amount), 0)
-  return `₺${formatMoneyTR(total)}`
+  return liraTR(total)
 }
 
 export default function BossMStokFirePage() {
@@ -54,13 +54,13 @@ export default function BossMStokFirePage() {
             <p className="text-[0.8rem] text-muted-foreground">{periodLabel} fire tutarı</p>
             <p
               className={
-                'mt-1 text-[1.9rem] font-bold leading-none tracking-tight tabular-nums ' +
+                'mt-1 text-right text-[1.9rem] font-bold leading-none tracking-tight tabular-nums ' +
                 (entries.length > 0 ? 'text-danger' : 'text-foreground')
               }
             >
               {totalAmount(entries)}
             </p>
-            <p className="mt-2 text-[0.78rem] text-muted-foreground">
+            <p className="mt-2 text-right text-[0.78rem] text-muted-foreground">
               {entries.length > 0 ? `${entries.length} kayıt` : 'Bu dönemde fire girilmedi'}
             </p>
           </Card>

@@ -8,7 +8,7 @@ import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { Bone, ChipRow, IconButton, ListGroup, ListRow, Segmented } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadCatalogPage } from '@/lib/boss-page-data'
-import { formatMoneyTR } from '@/lib/boss-money'
+import { liraTR } from '@/lib/boss-money'
 import { foldSearch } from '@/lib/boss-reports'
 
 type StatusFilter = 'all' | 'active' | 'passive' | 'depleted'
@@ -154,7 +154,7 @@ export default function BossMMenuPage() {
                   {item.category}
                 </>
               }
-              value={`₺${formatMoneyTR(item.price, item.price % 1 === 0 ? 0 : 2)}`}
+              value={liraTR(item.price, item.price % 1 === 0 ? 0 : 2)}
             />
           ))}
         </ListGroup>

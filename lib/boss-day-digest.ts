@@ -4,7 +4,7 @@
  * kişi başı = net / konuk, nakit akışı = nakit satış + nakit giriş − nakit çıkış) — iki ekranda
  * aynı rakam görünsün. Saf fonksiyon: oturum / ağ bağımlılığı yok.
  */
-import { formatMoneyTR } from '@/lib/boss-money'
+import { formatMoneyTR, liraTR } from '@/lib/boss-money'
 import { BOSS_WALL_TZ } from '@/lib/boss-wall-clock'
 
 export type AnaDayTone = 'neutral' | 'good' | 'warn' | 'bad'
@@ -126,7 +126,7 @@ function text(v: unknown): string {
 }
 
 export function bossMoneyLabel(n: number): string {
-  return `₺${formatMoneyTR(n)}`
+  return liraTR(n)
 }
 
 function pctLabel(n: number): string {

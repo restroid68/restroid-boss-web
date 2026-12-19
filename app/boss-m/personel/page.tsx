@@ -24,6 +24,7 @@ import {
   type BossRange,
   type BossReportResult,
 } from '@/lib/boss-reports'
+import { liraTR } from '@/lib/boss-money'
 import { cn } from '@/lib/utils'
 
 function Avatar({ name, rank }: { name: string; rank?: number }) {
@@ -104,7 +105,7 @@ export default function BossMPersonelPage() {
     const rows = (perf.data?.rows ?? []).map((r) => ({
       name: r.personnel || '—',
       qty: r.qty || '0',
-      total: r.total || '0',
+      total: r.total || liraTR(0),
       totalN: parseReportNumber(r.total),
       comp: r.comp || '',
       loss: r.loss || '',
@@ -304,21 +305,21 @@ export default function BossMPersonelPage() {
           <div className="flex flex-col gap-3 pb-1">
             <Card>
               <p className="text-[0.8rem] text-muted-foreground">Satış</p>
-              <p className="mt-0.5 text-[1.9rem] font-bold leading-none tracking-tight tabular-nums text-foreground">
+              <p className="mt-0.5 text-right text-[1.9rem] font-bold leading-none tracking-tight tabular-nums text-foreground">
                 {openRow.total}
               </p>
-              <p className="mt-2 text-[0.78rem] text-muted-foreground">
+              <p className="mt-2 text-right text-[0.78rem] text-muted-foreground">
                 {openRow.qty} ürün{openRow.ratio ? ` · cironun ${openRow.ratio} kadarı` : ''}
               </p>
             </Card>
             <ListGroup>
-              <ListRow title="İkram" value={openRow.comp || '0'} valueTone={nonZero(openRow.comp) ? 'warn' : 'neutral'} />
+              <ListRow title="İkram" value={openRow.comp || liraTR(0)} valueTone={nonZero(openRow.comp) ? 'warn' : 'neutral'} />
               <ListRow
                 title="İndirim"
-                value={openRow.discount || '0'}
+                value={openRow.discount || liraTR(0)}
                 valueTone={nonZero(openRow.discount) ? 'warn' : 'neutral'}
               />
-              <ListRow title="Zayi" value={openRow.loss || '0'} valueTone={nonZero(openRow.loss) ? 'bad' : 'neutral'} />
+              <ListRow title="Zayi" value={openRow.loss || liraTR(0)} valueTone={nonZero(openRow.loss) ? 'bad' : 'neutral'} />
             </ListGroup>
           </div>
         ) : (

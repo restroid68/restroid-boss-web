@@ -24,7 +24,7 @@ type Props = {
 }
 
 /**
- * Büyük tutar alanı: solda soluk para birimi, sağa hizalı rakam.
+ * Büyük tutar alanı: sağa hizalı rakam, hemen sağında soluk para birimi.
  * Yazarken ham string; blur’da parse.
  */
 export function BossMMoneyInput({
@@ -58,9 +58,6 @@ export function BossMMoneyInput({
       )}
       onClick={() => ref.current?.focus()}
     >
-      <span aria-hidden className="shrink-0 text-[1.3rem] font-semibold text-muted-foreground">
-        {currency}
-      </span>
       <input
         ref={ref}
         id={id}
@@ -90,6 +87,9 @@ export function BossMMoneyInput({
           inputClassName,
         )}
       />
+      <span aria-hidden className="shrink-0 text-[1.3rem] font-semibold text-muted-foreground">
+        {currency}
+      </span>
     </div>
   )
 }

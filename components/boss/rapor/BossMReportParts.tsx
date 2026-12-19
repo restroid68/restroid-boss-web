@@ -105,7 +105,7 @@ export function SummaryCards({
             <p className="truncate text-[0.8rem] font-medium text-muted-foreground">{c.label}</p>
             <p
               className={cn(
-                'mt-1 truncate font-bold tracking-tight tabular-nums',
+                'mt-1 truncate text-right font-bold tracking-tight tabular-nums',
                 wide ? 'text-[2rem] leading-tight' : 'text-[1.3rem]',
                 // İlk büyük rakam nötr kalır; renk yalnızca uyarı/iyi-kötü anlamı taşıyanlarda.
                 wide || c.tone === 'sky' || c.tone === 'violet' || c.tone === 'cyan'
@@ -116,7 +116,7 @@ export function SummaryCards({
               {c.value}
             </p>
             {prev ? (
-              <p className="mt-1 flex items-center gap-1.5 text-[0.72rem] text-muted-foreground">
+              <p className="mt-1 flex items-center justify-end gap-1.5 text-[0.72rem] text-muted-foreground">
                 <DeltaBadge pct={pct} inverse={INVERSE_SUMMARY_KEYS.has(c.key)} />
                 <span className="truncate">önceki {prev.value}</span>
               </p>

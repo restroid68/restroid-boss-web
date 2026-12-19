@@ -12,14 +12,14 @@ import { useBossLoad } from '@/hooks/use-boss-load'
 
 const FINANS_FALLBACK: FinansDashboardData = {
   paymentMix: [],
-  totalLabel: '₺0',
+  totalLabel: '0\u00A0₺',
   tiles: [
-    { label: 'Açık Hesaplar', value: '₺0', sub: 'bugün', variant: 'warning' },
-    { label: 'Giderler', value: '₺0', sub: 'bugün', variant: 'danger' },
-    { label: 'Tahsilatlar', value: '₺0', sub: 'bugün', variant: 'success' },
-    { label: 'Zayi / İptal', value: '₺0', sub: 'bugün', variant: 'neutral' },
-    { label: 'Kasa açığı', value: '₺0', sub: 'nakit vardiya', variant: 'danger', href: '/boss-m/raporlar/vardiya' },
-    { label: 'Kasa fazlası', value: '₺0', sub: 'nakit vardiya', variant: 'success', href: '/boss-m/raporlar/vardiya' },
+    { label: 'Açık Hesaplar', value: '0\u00A0₺', sub: 'bugün', variant: 'warning' },
+    { label: 'Giderler', value: '0\u00A0₺', sub: 'bugün', variant: 'danger' },
+    { label: 'Tahsilatlar', value: '0\u00A0₺', sub: 'bugün', variant: 'success' },
+    { label: 'Zayi / İptal', value: '0\u00A0₺', sub: 'bugün', variant: 'neutral' },
+    { label: 'Kasa açığı', value: '0\u00A0₺', sub: 'nakit vardiya', variant: 'danger', href: '/boss-m/raporlar/vardiya' },
+    { label: 'Kasa fazlası', value: '0\u00A0₺', sub: 'nakit vardiya', variant: 'success', href: '/boss-m/raporlar/vardiya' },
   ],
   movements: [],
   source: 'mock',

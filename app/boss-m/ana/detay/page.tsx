@@ -22,7 +22,7 @@ import {
 } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { useBossSelectedDay } from '@/hooks/use-boss-selected-day'
-import { formatMoneyTR } from '@/lib/boss-api'
+import { liraTR } from '@/lib/boss-money'
 import { emptyAnaDayDigest, type AnaLossKind } from '@/lib/boss-day-digest'
 import { emptyOwnerBrief, loadAnaDashboard, type AnaDashboardData } from '@/lib/boss-p0-data'
 import { bossReportHref } from '@/lib/boss-reports'
@@ -104,18 +104,18 @@ function Detail() {
         <>
           <Card className="mx-4">
             <p className="text-[0.78rem] font-medium text-muted-foreground">Net satış</p>
-            <p className="mt-1 text-[2.2rem] font-bold leading-none tracking-tight tabular-nums">{d.netLabel}</p>
-            <div className="mt-2 min-h-[1.3rem]">
+            <p className="mt-1 text-right text-[2.2rem] font-bold leading-none tracking-tight tabular-nums">{d.netLabel}</p>
+            <div className="mt-2 min-h-[1.3rem] text-right">
               <Delta pct={d.deltaPct} base={isToday ? 'düne göre' : 'önceki güne göre'} />
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-3.5">
-              <div>
-                <p className="text-[0.72rem] text-muted-foreground">Tahsil edilen</p>
-                <p className="mt-0.5 text-[1.05rem] font-semibold tabular-nums text-success">{d.closedLabel}</p>
+            <div className="mt-4 flex flex-col gap-2 border-t border-border pt-3.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[0.8rem] text-muted-foreground">Tahsil edilen</p>
+                <p className="text-right text-[1.05rem] font-semibold tabular-nums text-success">{d.closedLabel}</p>
               </div>
-              <div>
-                <p className="text-[0.72rem] text-muted-foreground">Açık hesap</p>
-                <p className={cn('mt-0.5 text-[1.05rem] font-semibold tabular-nums', d.openAmount > 0 && 'text-warning')}>
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[0.8rem] text-muted-foreground">Açık hesap</p>
+                <p className={cn('text-right text-[1.05rem] font-semibold tabular-nums', d.openAmount > 0 && 'text-warning')}>
                   {d.openLabel}
                 </p>
               </div>
@@ -152,8 +152,8 @@ function Detail() {
                     <ListRow
                       key={h.hour}
                       title={h.hour}
-                      subtitle={h.out > 0 ? `₺${formatMoneyTR(h.out)} çıkış` : undefined}
-                      value={`₺${formatMoneyTR(h.sales)}`}
+                      subtitle={h.out > 0 ? `${liraTR(h.out)} çıkış` : undefined}
+                      value={liraTR(h.sales)}
                       valueTone={h.hour === d.peakHour ? 'primary' : 'neutral'}
                     />
                   ))}
@@ -171,8 +171,8 @@ function Detail() {
         <>
           <Card className="mx-4">
             <p className="text-[0.78rem] font-medium text-muted-foreground">Toplam kayıp</p>
-            <p className="mt-1 text-[2.2rem] font-bold leading-none tracking-tight tabular-nums">{d.lossTotalLabel}</p>
-            <p className="mt-2 text-[0.76rem] text-muted-foreground">İptal, ikram ve zayi toplamı</p>
+            <p className="mt-1 text-right text-[2.2rem] font-bold leading-none tracking-tight tabular-nums">{d.lossTotalLabel}</p>
+            <p className="mt-2 text-right text-[0.76rem] text-muted-foreground">İptal, ikram ve zayi toplamı</p>
           </Card>
           <Segmented
             className="mx-4"
@@ -225,7 +225,7 @@ function Detail() {
         <>
           <Card className="mx-4">
             <p className="text-[0.78rem] font-medium text-muted-foreground">Alınan ödeme</p>
-            <p className="mt-1 text-[2.2rem] font-bold leading-none tracking-tight tabular-nums">{d.paymentsTotalLabel}</p>
+            <p className="mt-1 text-right text-[2.2rem] font-bold leading-none tracking-tight tabular-nums">{d.paymentsTotalLabel}</p>
           </Card>
           {d.payments.length > 0 ? (
             <Card className="mx-4">
@@ -255,7 +255,7 @@ function Detail() {
               <BarList
                 rows={data.channelShares
                   .filter((c) => c.amount > 0)
-                  .map((c) => ({ key: c.key, label: c.label, valueLabel: `₺${formatMoneyTR(c.amount)}`, share: c.share }))}
+                  .map((c) => ({ key: c.key, label: c.label, valueLabel: liraTR(c.amount), share: c.share }))}
                 tone="good"
               />
             </Card>
@@ -267,7 +267,7 @@ function Detail() {
               <SectionTitle>Online platformlar</SectionTitle>
               <ListGroup className="mx-4">
                 {data.platforms.map((p) => (
-                  <ListRow key={p.key} title={p.name} subtitle={`${p.orders} sipariş`} value={`₺${formatMoneyTR(p.revenue)}`} href="/boss-m/siparisler/online" />
+                  <ListRow key={p.key} title={p.name} subtitle={`${p.orders} sipariş`} value={liraTR(p.revenue)} href="/boss-m/siparisler/online" />
                 ))}
               </ListGroup>
             </section>
@@ -313,7 +313,7 @@ function Detail() {
         <>
           <Card className="mx-4">
             <p className="text-[0.78rem] font-medium text-muted-foreground">Toplam gider</p>
-            <p className="mt-1 text-[2.2rem] font-bold leading-none tracking-tight tabular-nums">{d.expenseTotalLabel}</p>
+            <p className="mt-1 text-right text-[2.2rem] font-bold leading-none tracking-tight tabular-nums">{d.expenseTotalLabel}</p>
           </Card>
           {d.expenses.length > 0 ? (
             <Card className="mx-4">

@@ -737,28 +737,28 @@ function ReportRow({
         ) : null}
       </button>
       {expanded ? (
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 bg-surface-2/60 px-4 py-3.5">
+        <dl className="flex flex-col gap-2.5 bg-surface-2/60 px-4 py-3.5">
           {columns
             .filter((c) => c.key !== primary?.key)
             .map((c) => {
               const prevValue = prev?.[c.key]
               const numeric = c.kind === 'money' || c.kind === 'number'
               return (
-                <div key={c.key} className="min-w-0">
-                  <dt className="truncate text-[0.74rem] text-muted-foreground">
-                    {c.label}
-                  </dt>
-                  <dd
-                    className={cn(
-                      'text-[0.9rem] font-semibold text-foreground',
-                      c.kind === 'text' ? 'break-words' : 'tabular-nums',
-                    )}
-                  >
-                    {row[c.key] || '—'}
+                <div key={c.key} className="flex items-baseline justify-between gap-4">
+                  <dt className="shrink-0 text-[0.8rem] text-muted-foreground">{c.label}</dt>
+                  <dd className="min-w-0 text-right">
+                    <p
+                      className={cn(
+                        'text-[0.9rem] font-semibold text-foreground',
+                        c.kind === 'text' ? 'break-words' : 'tabular-nums',
+                      )}
+                    >
+                      {row[c.key] || '—'}
+                    </p>
+                    {prev && numeric && prevValue ? (
+                      <p className="text-[0.7rem] tabular-nums text-muted-foreground">önceki {prevValue}</p>
+                    ) : null}
                   </dd>
-                  {prev && numeric && prevValue ? (
-                    <dd className="text-[0.7rem] tabular-nums text-muted-foreground">önceki {prevValue}</dd>
-                  ) : null}
                 </div>
               )
             })}
@@ -786,13 +786,13 @@ function TotalsCard({
       <p className="boss-card-title">
         {searching ? 'Bulunan kayıtların toplamı' : 'Genel toplam'}
       </p>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+      <dl className="mt-3 flex flex-col gap-2.5">
         {cols.map((c) => (
-          <div key={c.key} className="min-w-0">
-            <dt className="truncate text-[0.74rem] text-muted-foreground">
+          <div key={c.key} className="flex items-baseline justify-between gap-4">
+            <dt className="min-w-0 truncate text-[0.84rem] text-muted-foreground">
               {c.label}
             </dt>
-            <dd className="text-[1rem] font-bold tabular-nums text-foreground">{totals[c.key]}</dd>
+            <dd className="shrink-0 text-right text-[1rem] font-bold tabular-nums text-foreground">{totals[c.key]}</dd>
           </div>
         ))}
       </dl>

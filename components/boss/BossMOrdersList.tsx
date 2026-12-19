@@ -4,7 +4,7 @@ import { ShoppingBag } from 'lucide-react'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { Bone, ListGroup, ListRow, Pill, type BossTone } from '@/components/boss/ui'
 import type { BossOrderRow } from '@/lib/boss-page-data'
-import { formatMoneyTR } from '@/lib/boss-money'
+import { liraTR } from '@/lib/boss-money'
 import { bossOrderStatusTone, type BossOrderStatusTone } from '@/lib/boss-online-platform'
 import { cn } from '@/lib/utils'
 
@@ -80,7 +80,7 @@ export function BossMOrdersList({
               subtitle={[who, o.serviceLabel !== who ? o.serviceLabel : null, o.time !== '—' ? o.time : null]
                 .filter(Boolean)
                 .join(' · ')}
-              value={`₺${formatMoneyTR(o.amount, o.amount % 1 === 0 ? 0 : 2)}`}
+              value={liraTR(o.amount, o.amount % 1 === 0 ? 0 : 2)}
               valueSub={<Pill tone={STATUS_TONE[tone]} className="mt-1">{o.status}</Pill>}
             />
           </div>

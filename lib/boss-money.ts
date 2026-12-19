@@ -3,7 +3,7 @@
  * yazarken ham metin, blur/kayıtta sayı.
  */
 
-/** "₺1.611,16" / "1611.16" / 1611 → number */
+/** "1.611,16 ₺" / "1611.16" / 1611 → number */
 export function parseMoneyTR(v: unknown): number {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0
   if (v == null) return 0
@@ -25,7 +25,7 @@ export function parseMoneyTR(v: unknown): number {
 }
 
 /**
- * Ekranda biçimlenmiş tutarı ("₺1.860", "-₺4.850,75") sayıya çevirir: nokta binlik, virgül ondalıktır.
+ * Ekranda biçimlenmiş tutarı ("1.860 ₺", "-4.850,75 ₺") sayıya çevirir: nokta binlik, virgül ondalıktır.
  * API'den gelen ham değerler için parseMoneyTR kullanın (orada tek nokta ondalık sayılır).
  */
 export function parseDisplayMoneyTR(v: unknown): number {
@@ -41,6 +41,16 @@ export function formatMoneyTR(n: number, fractionDigits = 0): string {
     maximumFractionDigits: fractionDigits,
     minimumFractionDigits: fractionDigits,
   }).format(fractionDigits > 0 ? Math.round(safe * 100) / 100 : Math.round(safe))
+}
+
+/** Biçimli tutara para birimini ekler: "1.240" → "1.240 ₺". Boşluk bölünmez; simge alt satıra düşmez. */
+export function withCurrencyTR(amount: string, currency?: string | null): string {
+  return `${amount}\u00A0${currency || '₺'}`
+}
+
+/** Ekranda gösterilecek tutar: "1.240 ₺", "-110,00 ₺". Boss'ta ₺ her yerde rakamın sağındadır. */
+export function liraTR(n: number, fractionDigits = 0): string {
+  return withCurrencyTR(formatMoneyTR(n, fractionDigits))
 }
 
 /** Input yazımı: yalnızca rakam + en fazla bir ayırıcı, max 2 ondalık */

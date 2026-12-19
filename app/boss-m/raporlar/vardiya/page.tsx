@@ -6,7 +6,7 @@ import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { Bone, Card, ListGroup, ListRow, SectionTitle, TONE_TEXT, type BossTone } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadCashShiftsPage } from '@/lib/boss-page-data'
-import { formatMoneyTR } from '@/lib/boss-money'
+import { liraTR } from '@/lib/boss-money'
 import { cn } from '@/lib/utils'
 
 function fmtDt(raw: string | null): string {
@@ -23,7 +23,7 @@ function fmtDt(raw: string | null): string {
 }
 
 function money(n: number): string {
-  return `${n < 0 ? '-' : ''}₺${formatMoneyTR(Math.abs(n), 2)}`
+  return liraTR(n, 2)
 }
 
 /** Açık kırmızı, fazla turuncu, fark yoksa nötr. */
@@ -41,7 +41,7 @@ function Stat({ label, value, tone = 'neutral' }: { label: string; value: string
   return (
     <Card>
       <p className="truncate text-[0.8rem] font-medium text-muted-foreground">{label}</p>
-      <p className={cn('mt-1 truncate text-[1.3rem] font-bold tracking-tight tabular-nums', TONE_TEXT[tone])}>
+      <p className={cn('mt-1 truncate text-right text-[1.3rem] font-bold tracking-tight tabular-nums', TONE_TEXT[tone])}>
         {value}
       </p>
     </Card>
@@ -67,13 +67,13 @@ export default function BossMNakitVardiyaPage() {
           <p className="text-[0.8rem] font-medium text-muted-foreground">Net fark</p>
           <p
             className={cn(
-              'mt-1 text-[2rem] font-bold leading-tight tracking-tight tabular-nums',
+              'mt-1 text-right text-[2rem] font-bold leading-tight tracking-tight tabular-nums',
               TONE_TEXT[varianceTone(s.netVariance)],
             )}
           >
             {money(s.netVariance)}
           </p>
-          <p className="mt-1 text-[0.8rem] text-muted-foreground">{s.closedCount} kapanmış vardiya</p>
+          <p className="mt-1 text-right text-[0.8rem] text-muted-foreground">{s.closedCount} kapanmış vardiya</p>
         </Card>
       </div>
 

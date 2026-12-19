@@ -1,6 +1,6 @@
 'use client'
 
-import { formatMoneyTR } from '@/lib/boss-api'
+import { liraTR } from '@/lib/boss-money'
 import type { BossAiAskApiChart } from '@/lib/boss-p0-data'
 
 type Point = { label: string; value: number }
@@ -17,7 +17,7 @@ function maxOf(...series: Point[][]): number {
 }
 
 function money(v: number) {
-  return `${formatMoneyTR(Number(v) || 0)} TL`
+  return liraTR(Number(v) || 0)
 }
 
 export function AiBarCompareChart({

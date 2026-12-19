@@ -1,4 +1,4 @@
-import { formatMoneyTR, parseMoneyTR } from '@/lib/boss-money'
+import { liraTR, parseMoneyTR } from '@/lib/boss-money'
 import type { AlertRow, AuditAlert, AlertFilter } from '@/lib/boss-mock'
 
 export type BossNotificationApiRow = {
@@ -116,10 +116,10 @@ function eventSeverity(eventType: string, action?: string): AuditAlert['severity
 function notificationAmount(row: BossNotificationApiRow): string {
   const detail = row.detailJson
   const direct = parseMoneyTR(detail?.amount)
-  if (direct > 0) return `₺${formatMoneyTR(direct, direct % 1 === 0 ? 0 : 2)}`
+  if (direct > 0) return liraTR(direct, direct % 1 === 0 ? 0 : 2)
   const lines = Array.isArray(detail?.lines) ? detail!.lines! : []
   const sum = lines.reduce((a, l) => a + parseMoneyTR(l?.amount), 0)
-  if (sum > 0) return `₺${formatMoneyTR(sum, sum % 1 === 0 ? 0 : 2)}`
+  if (sum > 0) return liraTR(sum, sum % 1 === 0 ? 0 : 2)
   return '—'
 }
 

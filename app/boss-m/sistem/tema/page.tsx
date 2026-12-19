@@ -16,6 +16,7 @@ import {
 } from '@/lib/boss-appearance'
 import { postToNative } from '@/lib/boss-bridge'
 import { bossHaptic } from '@/lib/boss-haptic'
+import { liraTR } from '@/lib/boss-money'
 import { cn } from '@/lib/utils'
 
 export default function BossMTemaPage() {
@@ -46,7 +47,7 @@ export default function BossMTemaPage() {
         <div className="mx-4 flex flex-col gap-2.5">
           <div className="boss-hero rounded-2xl p-4">
             <p className="text-[0.8rem] font-medium text-white/80">Net satış</p>
-            <p className="mt-1 text-[1.9rem] font-bold leading-none tracking-tight tabular-nums">₺73.350</p>
+            <p className="mt-1 text-right text-[1.9rem] font-bold leading-none tracking-tight tabular-nums">{liraTR(73350)}</p>
             <p className="mt-2 inline-flex items-center gap-1 text-[0.76rem] font-semibold">
               <span className="inline-flex items-center gap-0.5 rounded-full bg-white/20 px-1.5 py-[0.14rem]">
                 <ArrowUpRight size={13} strokeWidth={2.6} />

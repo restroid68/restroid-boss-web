@@ -61,10 +61,10 @@ function StatCard({
         <Icon size={18} strokeWidth={2} />
       </span>
       <p className="mt-2.5 text-[0.8rem] text-muted-foreground">{label}</p>
-      <p className={cn('mt-0.5 text-[1.3rem] font-bold leading-tight tracking-tight tabular-nums', TONE_TEXT[valueTone])}>
+      <p className={cn('mt-0.5 text-right text-[1.3rem] font-bold leading-tight tracking-tight tabular-nums', TONE_TEXT[valueTone])}>
         {value}
       </p>
-      <p className="mt-0.5 truncate text-[0.74rem] text-muted-foreground">{hint}</p>
+      <p className="mt-0.5 truncate text-right text-[0.74rem] text-muted-foreground">{hint}</p>
     </Card>
   )
 }

@@ -10,11 +10,11 @@ import { Card, ListGroup, ListRow, SectionTitle, Segmented, UpdatedAt, type Boss
 import type { Cari } from '@/lib/boss-mock'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadCarilerPage } from '@/lib/boss-page-data'
-import { formatMoneyTR } from '@/lib/boss-money'
+import { liraTR } from '@/lib/boss-money'
 import { cn } from '@/lib/utils'
 
 function moneyLabel(n: number): string {
-  return `₺${formatMoneyTR(Math.abs(n), 2)}`
+  return liraTR(Math.abs(n), 2)
 }
 
 /** Panel defteri: artı = bize borçlu (alacağımız), eksi = biz borçluyuz. */
@@ -136,13 +136,13 @@ export default function BossMCarilerPage() {
         </div>
         <p
           className={cn(
-            'mt-1 text-[2.1rem] font-bold leading-tight tracking-tight tabular-nums',
+            'mt-1 text-right text-[2.1rem] font-bold leading-tight tracking-tight tabular-nums',
             zeroTotal ? 'text-foreground' : segment === 'musteri' ? 'text-success' : 'text-danger',
           )}
         >
           {moneyLabel(totalOpen)}
         </p>
-        <p className="mt-0.5 text-[0.8rem] text-muted-foreground">
+        <p className="mt-0.5 text-right text-[0.8rem] text-muted-foreground">
           {segment === 'musteri' ? 'Müşterilerin açık hesapları' : 'Tedarikçilere ödenecek tutar'}
         </p>
       </Card>

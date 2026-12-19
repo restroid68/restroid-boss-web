@@ -291,7 +291,7 @@ export default function BossMDenetimPage() {
               <Card>
                 <p className="text-[0.8rem] text-muted-foreground">Tutar</p>
                 <p
-                  className={`mt-0.5 text-[1.9rem] font-bold leading-tight tabular-nums ${open.severity === 'kritik' ? 'text-danger' : 'text-foreground'}`}
+                  className={`mt-0.5 text-right text-[1.9rem] font-bold leading-tight tabular-nums ${open.severity === 'kritik' ? 'text-danger' : 'text-foreground'}`}
                 >
                   {open.amount}
                 </p>

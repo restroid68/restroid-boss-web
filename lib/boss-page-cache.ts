@@ -31,8 +31,25 @@ const inflight = new Map<string, Promise<unknown>>()
 /** Aynı key iç içe withBossCache (SWR + shared loader) — deadlock önlemi */
 const loadingStack = new Set<string>()
 
-const L2_PREFIX = 'restroid_boss_pcache:'
-const L3_PREFIX = 'restroid_boss_pcache_persist:'
+const L2_PREFIX = 'restroid_boss_pcache2:'
+const L3_PREFIX = 'restroid_boss_pcache2_persist:'
+
+/** ₺ rakamın soluna yazılan eski sürümün kayıtları: hem yanlış biçimde görünür hem yer kaplar, bir kez silinir. */
+const OLD_PREFIXES = ['restroid_boss_pcache:', 'restroid_boss_pcache_persist:']
+
+function dropOldEntries(): void {
+  for (const name of ['sessionStorage', 'localStorage'] as const) {
+    try {
+      const store = window[name]
+      for (const k of Object.keys(store)) {
+        if (OLD_PREFIXES.some((p) => k.startsWith(p))) store.removeItem(k)
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+}
+if (typeof window !== 'undefined') dropOldEntries()
 
 /** WebView process öldüğünde sessionStorage kaybolur — localStorage yedek */
 const L3_TTL_MS = 7 * 24 * 60 * 60 * 1000

@@ -4,8 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Check,
-  ChevronDown,
-  ChevronUp,
   ImagePlus,
   Plus,
   Tag,
@@ -17,6 +15,7 @@ import { BossMMoneyInput } from '@/components/boss/BossMMoneyInput'
 import { BossMSearchCreate } from '@/components/boss/BossMSearchCreate'
 import { BossMSwitch } from '@/components/boss/BossMSwitch'
 import { BossMBottomSheet } from '@/components/boss/BossMBottomSheet'
+import { BossMPreferencePicker } from '@/components/boss/menu/BossMPreferencePicker'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { useBossKeyboard } from '@/hooks/use-boss-keyboard'
 import { BOSS_TTL } from '@/lib/boss-page-cache'
@@ -35,7 +34,6 @@ import {
   mapUnitToLabel,
   mapUnitToStorage,
   moneyForSave,
-  moveId,
   parseAreasByService,
   parseBoolMap,
   parseDisplayTagLabels,
@@ -407,7 +405,7 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
     { key: 'boyut', label: 'Boyut', show: !isMenu && !isMass },
     { key: 'alerjen', label: 'Alerjen', show: !isMenu },
     { key: 'menu', label: 'Menü seçim', show: isMenu },
-    { key: 'tercih', label: 'Tercih', show: !isMenu },
+    { key: 'tercih', label: 'Tercihler', show: !isMenu },
     { key: 'durum', label: 'Durum', show: true },
   ]
 
@@ -1315,57 +1313,11 @@ export function BossMProductEditor({ uuid }: { uuid: string }) {
 
         {!isMenu && (
           <Section id="sec-tercih" title="Tercihler">
-            {lookups.preferenceGroups.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-input px-3 py-4 text-center text-[0.8rem] text-muted-foreground">
-                Henüz tercih grubu yok.
-              </p>
-            ) : (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  {lookups.preferenceGroups.map((g) => (
-                    <Chip
-                      key={g.id}
-                      on={preferenceIds.includes(g.id)}
-                      onClick={() => setPreferenceIds((p) => toggleId(p, g.id))}
-                    >
-                      {g.name}
-                    </Chip>
-                  ))}
-                </div>
-                {preferenceIds.length > 1 && (
-                  <div className="mt-3 space-y-1">
-                    {preferenceIds.map((id) => {
-                      const g = lookups.preferenceGroups.find((x) => x.id === id)
-                      if (!g) return null
-                      return (
-                        <div
-                          key={id}
-                          className="flex items-center gap-2 rounded-xl bg-card px-3 py-2"
-                        >
-                          <p className="min-w-0 flex-1 truncate text-[0.92rem]">{g.name}</p>
-                          <button
-                            type="button"
-                            onClick={() => setPreferenceIds((p) => moveId(p, id, -1))}
-                            className="flex !h-9 !w-9 !min-h-0 !min-w-0 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2"
-                            aria-label="Yukarı"
-                          >
-                            <ChevronUp size={16} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPreferenceIds((p) => moveId(p, id, 1))}
-                            className="flex !h-9 !w-9 !min-h-0 !min-w-0 items-center justify-center rounded-full text-muted-foreground active:bg-surface-2"
-                            aria-label="Aşağı"
-                          >
-                            <ChevronDown size={16} />
-                          </button>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </>
-            )}
+            <BossMPreferencePicker
+              groups={lookups.preferenceGroups}
+              selectedIds={preferenceIds}
+              onChange={setPreferenceIds}
+            />
           </Section>
         )}
 

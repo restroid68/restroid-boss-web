@@ -25,11 +25,11 @@ export function BossMQuickTiles({ tiles }: BossMQuickTilesProps) {
             {t.href ? <ChevronRight size={16} className="-mr-1 shrink-0 text-muted-foreground/60" /> : null}
           </span>
           <span
-            className={cn('mt-1 text-[1.35rem] font-bold leading-tight tabular-nums', TONE_TEXT[VARIANT_TONE[t.variant]])}
+            className={cn('mt-1 text-right text-[1.35rem] font-bold leading-tight tabular-nums', TONE_TEXT[VARIANT_TONE[t.variant]])}
           >
             {t.value}
           </span>
-          {t.sub ? <span className="mt-0.5 truncate text-[0.74rem] text-muted-foreground">{t.sub}</span> : null}
+          {t.sub ? <span className="mt-0.5 truncate text-right text-[0.74rem] text-muted-foreground">{t.sub}</span> : null}
         </Card>
       ))}
     </div>

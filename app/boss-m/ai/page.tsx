@@ -33,6 +33,7 @@ import { useBossAiFavorites } from '@/hooks/use-boss-ai-favorites'
 import { useBossKeyboard } from '@/hooks/use-boss-keyboard'
 import type { BossAiCommand } from '@/lib/boss-ai-commands'
 import { bossFetch, formatMoneyTR } from '@/lib/boss-api'
+import { liraTR, withCurrencyTR } from '@/lib/boss-money'
 import { stripBossAiMarkup } from '@/lib/boss-ai-plain-text'
 import { cn } from '@/lib/utils'
 import type {
@@ -84,7 +85,7 @@ function analysisCard(analysis: BossAiAskApiAnalysis) {
       rows={[
         {
           label: cur?.label ?? 'Bu dönem',
-          value: `${formatMoneyTR(Number(cur?.netSales ?? 0))} TL`,
+          value: liraTR(Number(cur?.netSales ?? 0)),
           delta: pctLabel(d?.netSalesPct),
           sign: signFromPct(d?.netSalesPct),
         },
@@ -92,7 +93,7 @@ function analysisCard(analysis: BossAiAskApiAnalysis) {
           ? [
               {
                 label: prevLabel,
-                value: `${formatMoneyTR(Number(prev?.netSales ?? 0))} TL`,
+                value: liraTR(Number(prev?.netSales ?? 0)),
                 sign: 'flat' as const,
               },
             ]
@@ -103,7 +104,7 @@ function analysisCard(analysis: BossAiAskApiAnalysis) {
                 label: analysis.productName,
                 value:
                   cur?.productRevenue != null
-                    ? `${formatMoneyTR(Number(cur.productRevenue))} TL`
+                    ? liraTR(Number(cur.productRevenue))
                     : '—',
                 delta:
                   cur?.productQty != null ? `${cur.productQty} adet` : pctLabel(d?.productRevenuePct),
@@ -128,7 +129,7 @@ function productDraftCard(
   const lines = [
     draft.name ? `Ürün: ${draft.name}` : null,
     draft.priceDisplay || draft.price != null
-      ? `Fiyat: ${draft.priceDisplay ?? formatMoneyTR(Number(draft.price))} TL`
+      ? `Fiyat: ${withCurrencyTR(draft.priceDisplay ?? formatMoneyTR(Number(draft.price)))}`
       : null,
     draft.category ? `Kategori: ${draft.category}` : null,
     draft.taxLabel ? `KDV: ${draft.taxLabel}` : null,

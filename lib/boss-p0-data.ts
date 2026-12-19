@@ -19,6 +19,7 @@ import {
   parseMoneyTR,
   todayYmd,
 } from '@/lib/boss-api'
+import { liraTR } from '@/lib/boss-money'
 import { BOSS_TTL, withBossCache } from '@/lib/boss-page-cache'
 import { formatBossDateTime, formatBossDayChip, bossTodayYmd, isBossYmd } from '@/lib/boss-wall-clock'
 import { buildAnaDayDigest, emptyAnaDayDigest, type AnaDayDigest } from '@/lib/boss-day-digest'
@@ -304,10 +305,10 @@ function mapPlatforms(daySummary: Record<string, unknown> | null, onlineAmount: 
   return []
 }
 
-/** Bakiye: eksi işareti ₺'den önce (−₺1.250), kuruş yalnız varsa. */
+/** Bakiye: eksi işareti başta, ₺ sonda (−1.250 ₺), kuruş yalnız varsa. */
 function balanceLabel(n: number): string {
   const abs = Math.abs(n)
-  return `${n < -0.0005 ? '−' : ''}₺${formatMoneyTR(abs, abs % 1 === 0 ? 0 : 2)}`
+  return `${n < -0.0005 ? '−' : ''}${liraTR(abs, abs % 1 === 0 ? 0 : 2)}`
 }
 
 function mapFinanceRows(
@@ -349,7 +350,7 @@ function mapFinanceRows(
         : '—'
   const drawerDetail =
     shortage > 0.009
-      ? `₺${formatMoneyTR(shortage, 2)} kasa açığı`
+      ? `${liraTR(shortage, 2)} kasa açığı`
       : openShiftCount > 0
         ? 'Nakit teslim bekliyor'
         : 'Nakit vardiya'
@@ -389,7 +390,7 @@ function mapFinanceRows(
     {
       key: 'gider',
       label: 'Giderler',
-      value: `₺${formatMoneyTR(expenseTotal, expenseTotal % 1 === 0 ? 0 : 2)}`,
+      value: liraTR(expenseTotal, expenseTotal % 1 === 0 ? 0 : 2),
       detail: expenseDetail,
       status: 'ok',
       href: '/boss-m/kasa/hareket?type=gider',
@@ -409,7 +410,7 @@ function emptyStaff(): AnaStaffSummary {
 }
 
 function moneyLabel(n: number): string {
-  return `₺${formatMoneyTR(n)}`
+  return liraTR(n)
 }
 
 function lossAmount(
@@ -450,7 +451,7 @@ function ownerNumbers(data: Record<string, unknown> | null) {
 }
 
 export function emptyOwnerBrief(): AnaOwnerBrief {
-  const zero = '₺0'
+  const zero = '0\u00A0₺'
   return {
     dayLabel: 'Bugün',
     periodLabel: 'Son 7 gün',
@@ -486,7 +487,7 @@ function emptyAna(session: BossNativeSession | null, source: 'api' | 'mock'): An
       {
         key: 'kasa',
         label: 'Kasa',
-        value: '₺0',
+        value: '0\u00A0₺',
         detail: 'Nakit',
         status: 'ok',
         href: '/boss-m/kasa',
@@ -494,7 +495,7 @@ function emptyAna(session: BossNativeSession | null, source: 'api' | 'mock'): An
       {
         key: 'banka',
         label: 'Banka / POS',
-        value: '₺0',
+        value: '0\u00A0₺',
         detail: 'Kart tahsilatı',
         status: 'ok',
         href: '/boss-m/kasa',
@@ -510,7 +511,7 @@ function emptyAna(session: BossNativeSession | null, source: 'api' | 'mock'): An
       {
         key: 'gider',
         label: 'Giderler',
-        value: '₺0',
+        value: '0\u00A0₺',
         detail: 'Bugün',
         status: 'ok',
         href: '/boss-m/kasa/hareket?type=gider',
@@ -531,7 +532,7 @@ function channelsFromShares(shares: AnaChannelShare[]): ChannelCard[] {
     .map((c) => ({
       key: c.key,
       label: c.label,
-      value: `₺${formatMoneyTR(c.amount)}`,
+      value: liraTR(c.amount),
       variant: 'neutral' as const,
     }))
 }
@@ -762,7 +763,7 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
       total: Math.max(activeStaffNames.length, sellerNames.length),
       dutyLabel: sellerNames.length ? (isToday ? 'bugün satış' : 'o gün satış') : 'aktif kadro',
       topPerformer: topName,
-      topPerformerSales: topName ? `₺${formatMoneyTR(topAmt)}` : null,
+      topPerformerSales: topName ? liraTR(topAmt) : null,
       initials: (sellerNames.length ? sellerNames : activeStaffNames)
         .slice(0, 5)
         .map(nameInitials),
@@ -871,7 +872,7 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
       opsAlerts.push({
         id: 'ops-drawer',
         title: 'Kasa açığı',
-        detail: `Nakit vardiyada ₺${formatMoneyTR(shortage, 2)} fark`,
+        detail: `Nakit vardiyada ${liraTR(shortage, 2)} fark`,
         severity: 'warning',
         module: 'Sayım',
         href: '/boss-m/raporlar/vardiya',
@@ -882,7 +883,7 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
       opsAlerts.push({
         id: 'ops-waste',
         title: isToday ? 'Bugün zayi' : `${dayChip} zayi`,
-        detail: `₺${formatMoneyTR(waste)} zayi kaydı`,
+        detail: `${liraTR(waste)} zayi kaydı`,
         severity: 'info',
         module: 'Stok',
         href: '/boss-m/stok/fire',
@@ -927,14 +928,14 @@ export async function loadFinansDashboard(): Promise<FinansDashboardData> {
   const session = readNativeSession()
   const emptyFinans: FinansDashboardData = {
     paymentMix: [],
-    totalLabel: '₺0',
+    totalLabel: '0\u00A0₺',
     tiles: [
-      { label: 'Açık Hesaplar', value: '₺0', sub: 'bugün', variant: 'warning' },
-      { label: 'Giderler', value: '₺0', sub: 'bugün', variant: 'danger' },
-      { label: 'Tahsilatlar', value: '₺0', sub: 'bugün', variant: 'success' },
-      { label: 'Zayi / İptal', value: '₺0', sub: 'bugün', variant: 'neutral' },
-      { label: 'Kasa açığı', value: '₺0', sub: 'nakit vardiya', variant: 'danger', href: '/boss-m/raporlar/vardiya' },
-      { label: 'Kasa fazlası', value: '₺0', sub: 'nakit vardiya', variant: 'success', href: '/boss-m/raporlar/vardiya' },
+      { label: 'Açık Hesaplar', value: '0\u00A0₺', sub: 'bugün', variant: 'warning' },
+      { label: 'Giderler', value: '0\u00A0₺', sub: 'bugün', variant: 'danger' },
+      { label: 'Tahsilatlar', value: '0\u00A0₺', sub: 'bugün', variant: 'success' },
+      { label: 'Zayi / İptal', value: '0\u00A0₺', sub: 'bugün', variant: 'neutral' },
+      { label: 'Kasa açığı', value: '0\u00A0₺', sub: 'nakit vardiya', variant: 'danger', href: '/boss-m/raporlar/vardiya' },
+      { label: 'Kasa fazlası', value: '0\u00A0₺', sub: 'nakit vardiya', variant: 'success', href: '/boss-m/raporlar/vardiya' },
     ],
     movements: [],
     source: 'mock',
@@ -979,7 +980,7 @@ export async function loadFinansDashboard(): Promise<FinansDashboardData> {
     slices.push({
       label: String(row.name ?? row.label ?? `Ödeme ${i + 1}`),
       value: Math.round((amount / sumPay) * 100),
-      amount: `₺${formatMoneyTR(amount)}`,
+      amount: liraTR(amount),
       color: colors[i % colors.length],
     })
   })
@@ -1002,50 +1003,50 @@ export async function loadFinansDashboard(): Promise<FinansDashboardData> {
       title: String(row.description ?? '').trim() || typeLabel || 'Hareket',
       sub: accountName || typeLabel,
       time: formatBossEventTime(String(row.occurredAt ?? row.createdAt ?? '')) || '--:--',
-      amount: `${positive ? '+' : '-'}₺${formatMoneyTR(Math.abs(amount))}`,
+      amount: `${positive ? '+' : '-'}${liraTR(Math.abs(amount))}`,
       sign: positive ? 'positive' : 'negative',
     }
   })
 
   return {
     paymentMix: slices,
-    totalLabel: `₺${formatMoneyTR(ciro || paid)}`,
+    totalLabel: liraTR(ciro || paid),
     tiles: [
       {
         label: 'Açık Hesaplar',
-        value: `₺${formatMoneyTR(num(summary.openAccount ?? summary.openOrdersTotal))}`,
+        value: liraTR(num(summary.openAccount ?? summary.openOrdersTotal)),
         sub: 'bugün',
         variant: 'warning',
       },
       {
         label: 'Giderler',
-        value: `₺${formatMoneyTR(num(summary.expenses))}`,
+        value: liraTR(num(summary.expenses)),
         sub: 'bugün',
         variant: 'danger',
       },
       {
         label: 'Tahsilatlar',
         // Gerçek tahsilat; yoksa 0 — ciro ile doldurulmaz
-        value: `₺${formatMoneyTR(paid)}`,
+        value: liraTR(paid),
         sub: 'bugün',
         variant: 'success',
       },
       {
         label: 'Zayi / İptal',
-        value: `₺${formatMoneyTR(num(summary.waste) + num(summary.cancellations))}`,
+        value: liraTR(num(summary.waste) + num(summary.cancellations)),
         sub: 'bugün',
         variant: 'neutral',
       },
       {
         label: 'Kasa açığı',
-        value: `₺${formatMoneyTR(num(asMap(shifts.data?.summary)?.shortageAmount), 2)}`,
+        value: liraTR(num(asMap(shifts.data?.summary)?.shortageAmount), 2),
         sub: 'nakit vardiya',
         variant: 'danger',
         href: '/boss-m/raporlar/vardiya',
       },
       {
         label: 'Kasa fazlası',
-        value: `₺${formatMoneyTR(num(asMap(shifts.data?.summary)?.surplusAmount), 2)}`,
+        value: liraTR(num(asMap(shifts.data?.summary)?.surplusAmount), 2),
         sub: 'nakit vardiya',
         variant: 'success',
         href: '/boss-m/raporlar/vardiya',
@@ -1136,7 +1137,7 @@ function mapTxToSheetLine(raw: unknown, i: number): AnaFinanceSheetLine {
     id: String(row.id ?? i),
     title: descr,
     sub: accountName || typeLabel,
-    amount: `${positive ? '+' : '-'}₺${formatMoneyTR(Math.abs(amount), Math.abs(amount) % 1 === 0 ? 0 : 2)}`,
+    amount: `${positive ? '+' : '-'}${liraTR(Math.abs(amount), Math.abs(amount) % 1 === 0 ? 0 : 2)}`,
     sign: amount === 0 ? 'neutral' : positive ? 'positive' : 'negative',
     time: formatBossEventTime(when),
   }
@@ -1175,7 +1176,7 @@ export async function loadAnaFinanceSheet(
           id: String(row.id ?? i),
           title: seq ? `#${seq} · ${name}` : name,
           sub: `${mode} · ${closed ? 'kapalı' : 'açık'}`,
-          amount: `${variance < 0 ? '-' : variance > 0 ? '+' : ''}₺${formatMoneyTR(Math.abs(variance), 2)}`,
+          amount: `${variance < 0 ? '-' : variance > 0 ? '+' : ''}${liraTR(Math.abs(variance), 2)}`,
           sign: variance < -0.009 ? 'negative' : variance > 0.009 ? 'positive' : 'neutral',
           time: formatBossEventTime(row.closedAt ?? row.startedAt),
         }
@@ -1222,7 +1223,7 @@ function mapAccountingTxToLedger(raw: unknown, i: number): LedgerEntry {
     id: String(row.id ?? i),
     datetime: formatBossDateTime(row.occurredAt ?? row.createdAt),
     description: descr,
-    amount: `${positive ? '+' : '-'}₺${formatMoneyTR(Math.abs(amount))}`,
+    amount: `${positive ? '+' : '-'}${liraTR(Math.abs(amount))}`,
     sign: positive ? 'positive' : 'negative',
     category: typeLabel,
   }

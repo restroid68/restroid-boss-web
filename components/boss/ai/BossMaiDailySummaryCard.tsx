@@ -53,18 +53,16 @@ export function BossMaiDailySummaryCard() {
 
   return (
     <Card href="/boss-m/ana" className="mx-4" aria-label="Bugünün özeti">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-[0.76rem] text-muted-foreground">Bugün net satış</p>
-          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="text-[1.45rem] font-bold leading-none tracking-tight tabular-nums text-foreground">
-              {d.netLabel}
-            </span>
-            <Delta pct={d.deltaPct} base="düne göre" />
-          </div>
-        </div>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-[0.8rem] text-muted-foreground">Bugün net satış</p>
         {live > 0 ? <Pill tone="primary">{live} açık sipariş</Pill> : null}
         <ChevronRight size={17} className="-mr-1 shrink-0 text-muted-foreground/60" />
+      </div>
+      <div className="mt-1.5 flex flex-row-reverse flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <span className="text-right text-[1.45rem] font-bold leading-none tracking-tight tabular-nums text-foreground">
+          {d.netLabel}
+        </span>
+        <Delta pct={d.deltaPct} base="düne göre" />
       </div>
       {alert ? (
         <p className="mt-2.5 truncate border-t border-border/70 pt-2.5 text-[0.8rem] font-medium text-danger">

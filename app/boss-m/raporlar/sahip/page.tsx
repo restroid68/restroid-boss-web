@@ -34,10 +34,10 @@ function Stat({
   return (
     <Card>
       <p className="truncate text-[0.8rem] font-medium text-muted-foreground">{label}</p>
-      <p className={cn('mt-1 truncate text-[1.3rem] font-bold tracking-tight tabular-nums', TONE_TEXT[tone])}>
+      <p className={cn('mt-1 truncate text-right text-[1.3rem] font-bold tracking-tight tabular-nums', TONE_TEXT[tone])}>
         {value}
       </p>
-      {sub ? <p className="mt-0.5 truncate text-[0.74rem] text-muted-foreground">{sub}</p> : null}
+      {sub ? <p className="mt-0.5 truncate text-right text-[0.74rem] text-muted-foreground">{sub}</p> : null}
     </Card>
   )
 }
@@ -112,11 +112,11 @@ export default function BossMSahipRaporPage() {
                 <p className="text-[0.8rem] font-medium text-muted-foreground">Aylık ciro</p>
                 <ChevronRight size={17} className="-mr-1 text-muted-foreground/70" />
               </div>
-              <p className="mt-1 text-[2.2rem] font-bold leading-tight tracking-tight tabular-nums text-foreground">
+              <p className="mt-1 text-right text-[2.2rem] font-bold leading-tight tracking-tight tabular-nums text-foreground">
                 {data.ciro}
               </p>
               {delta ? (
-                <p className="mt-1.5 flex items-center gap-1.5 text-[0.78rem] text-muted-foreground">
+                <p className="mt-1.5 flex items-center justify-end gap-1.5 text-[0.78rem] text-muted-foreground">
                   <Pill tone={deltaTone}>{delta}</Pill>
                   geçen aya göre
                 </p>

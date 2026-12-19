@@ -40,7 +40,7 @@ import {
   invalidateBossCache,
   withBossCache,
 } from '@/lib/boss-page-cache'
-import { formatMoneyTR, parseMoneyTR } from '@/lib/boss-money'
+import { formatMoneyTR, liraTR, parseMoneyTR } from '@/lib/boss-money'
 import { formatBossDateTime } from '@/lib/boss-wall-clock'
 import {
   bossOrderStatusKey,
@@ -194,7 +194,7 @@ function toProduct(m: MenuItem & { sku: string }): Product {
     unit: 'adet',
     minStock: null,
     status: m.tukendi ? 'tukendi' : 'normal',
-    price: `₺${formatMoneyTR(m.price, m.price % 1 === 0 ? 0 : 2)}`,
+    price: liraTR(m.price, m.price % 1 === 0 ? 0 : 2),
   }
 }
 
@@ -583,7 +583,7 @@ async function loadStokHubUncached(): Promise<StokHubData> {
     return {
       warehouses: [],
       items: [],
-      kpi: { toplamDeger: '₺0', kritikAdet: 0, bugunFireTutar: '₺0', acikSayim: 0 },
+      kpi: { toplamDeger: '0\u00A0₺', kritikAdet: 0, bugunFireTutar: '0\u00A0₺', acikSayim: 0 },
       source: 'api',
     }
   }
@@ -645,7 +645,7 @@ async function loadStokHubUncached(): Promise<StokHubData> {
       minStock,
       status,
       lastMovement: '—',
-      value: `₺${formatMoneyTR(qty * unitCost)}`,
+      value: liraTR(qty * unitCost),
     }
   })
 
@@ -670,9 +670,9 @@ async function loadStokHubUncached(): Promise<StokHubData> {
     warehouses,
     items,
     kpi: {
-      toplamDeger: `₺${formatMoneyTR(totalValue)}`,
+      toplamDeger: liraTR(totalValue),
       kritikAdet: kritik,
-      bugunFireTutar: `₺${formatMoneyTR(bugunFire)}`,
+      bugunFireTutar: liraTR(bugunFire),
       acikSayim,
     },
     source: 'api',
@@ -843,7 +843,7 @@ export async function loadFirePage(): Promise<FirePageData> {
       unit: 'kalem',
       warehouseId: str(detail.warehouseId ?? hub.warehouses[0]?.id),
       reason: str(detail.note ?? detail.exitTypeName, 'Stok çıkışı'),
-      amount: `₺${formatMoneyTR(Math.abs(num(detail.grandTotal ?? 0)))}`,
+      amount: liraTR(Math.abs(num(detail.grandTotal ?? 0))),
       date: fmtDateTime(createdAt),
     }
     return { ts, entry }
@@ -1647,7 +1647,7 @@ function mapTopProductRows(list: unknown[]): ProductRow[] {
       rank: i + 1,
       name: str(row.name ?? row.productName ?? row.title, `Ürün ${i + 1}`),
       qty,
-      revenue: `₺${formatMoneyTR(revenue)}`,
+      revenue: liraTR(revenue),
       trend: 'flat' as const,
     }
   })
@@ -1782,14 +1782,14 @@ function buildSahipMonth(
   })
   const current: SahipAylik = {
     month: monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1),
-    ciro: `₺${formatMoneyTR(ciro)}`,
-    maliyet: `₺${formatMoneyTR(maliyet)}`,
-    karProxy: `₺${formatMoneyTR(kar)}`,
-    personelGider: `₺${formatMoneyTR(personel)}`,
+    ciro: liraTR(ciro),
+    maliyet: liraTR(maliyet),
+    karProxy: liraTR(kar),
+    personelGider: liraTR(personel),
     ciroDelta: '—',
     maliyetRatio: ratio,
-    kasaShortage: `₺${formatMoneyTR(num(asMap(d.cashShiftVariance)?.shortageAmount), 2)}`,
-    kasaSurplus: `₺${formatMoneyTR(num(asMap(d.cashShiftVariance)?.surplusAmount), 2)}`,
+    kasaShortage: liraTR(num(asMap(d.cashShiftVariance)?.shortageAmount), 2),
+    kasaSurplus: liraTR(num(asMap(d.cashShiftVariance)?.surplusAmount), 2),
     closedShifts: Math.max(0, Math.floor(num(asMap(d.cashShiftVariance)?.closedCount))),
   }
 
@@ -1848,7 +1848,7 @@ export async function loadZReportsPage(): Promise<ZPageData> {
       id: str(row.id ?? i),
       zNo: zNo > 0 ? `Z-${zNo}` : str(row.sourceEventId, `Z-${i + 1}`).slice(0, 12),
       terminal: str(row.cashRegisterLabels, 'Kasa'),
-      total: `₺${formatMoneyTR(num(row.totalSales ?? row.productAmount))}`,
+      total: liraTR(num(row.totalSales ?? row.productAmount)),
       // Liste API'sinde ödeme kırılımı / fiş sayısı yok — onun yerine gerçek alanlar.
       nakit: '—',
       kart: '—',
@@ -1856,10 +1856,10 @@ export async function loadZReportsPage(): Promise<ZPageData> {
       date: zDay(reportAt),
       receiptCount: 0,
       cashier: str(row.cashierName),
-      discountTotal: `₺${formatMoneyTR(num(row.discountAmount))}`,
-      compTotal: `₺${formatMoneyTR(num(row.complimentaryAmount))}`,
-      lossTotal: `₺${formatMoneyTR(num(row.lossAmount))}`,
-      cancelTotal: `₺${formatMoneyTR(num(row.productCanceledAmount))}`,
+      discountTotal: liraTR(num(row.discountAmount)),
+      compTotal: liraTR(num(row.complimentaryAmount)),
+      lossTotal: liraTR(num(row.lossAmount)),
+      cancelTotal: liraTR(num(row.productCanceledAmount)),
       cashCountDifference: num(row.cashCountDifference),
       cashShiftVariance: num(row.cashShiftVariance),
     }

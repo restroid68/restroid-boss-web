@@ -27,7 +27,7 @@ export function AiKpiStrip({
           <p className="boss-eyebrow">
             {first.label}
           </p>
-          <div className="mt-1 flex items-baseline gap-2">
+          <div className="mt-1 flex flex-row-reverse items-baseline justify-between gap-2">
             <span className="text-xl font-semibold tabular-nums tracking-tight text-foreground">
               {first.value}
             </span>
