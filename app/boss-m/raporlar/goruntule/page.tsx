@@ -43,7 +43,11 @@ import {
   parseReportDateTime,
   parseReportNumber,
   previousBossRange,
+  isMergedUnitColumn,
   primaryColumn,
+  reportCellText,
+  reportRowTitle,
+  reportSecondaryText,
   pushRecentReport,
   readReportFavorites,
   readStoredBossRange,
@@ -67,6 +71,7 @@ const PAGE_STEP = 120
 /** Açılışta kendiliğinden gruplanan raporlar (sütun anahtarı). */
 const DEFAULT_GROUP: Record<string, string> = {
   'orders:product': 'category',
+  'stock:product_recipes': 'product',
 }
 
 /** Artışı kötü sayılan sütunlar — kıyas rozetinde renk ters çevrilir. */
@@ -211,9 +216,9 @@ function ReportViewer() {
   const prevByPrimary = useMemo(() => {
     const map = new Map<string, BossReportRow>()
     if (!prevResult || !primary) return map
-    for (const r of prevResult.rows) map.set(r[primary.key] ?? '', r)
+    for (const r of prevResult.rows) map.set(reportRowTitle(columns, primary, r).text, r)
     return map
-  }, [prevResult, primary])
+  }, [prevResult, primary, columns])
 
   const searching = query.trim().length > 0
   const totals = useMemo(
@@ -336,7 +341,7 @@ function ReportViewer() {
               setQuery(v)
               setLimit(PAGE_STEP)
             }}
-            placeholder={primary ? `${primary.label} ara…` : 'Raporda ara…'}
+            placeholder={primary && primary.key !== 'type' ? `${primary.label} ara…` : 'Raporda ara…'}
             className="mx-4"
           />
           <div className="flex items-center gap-2 overflow-x-auto px-4 pb-1">
@@ -460,7 +465,7 @@ function ReportViewer() {
                     <p className="text-[0.76rem] text-muted-foreground">
                       {searching ? 'Bulunan toplam' : 'Toplam'}{' '}
                       <span className="text-[0.95rem] font-bold tabular-nums text-foreground">
-                        {totals[metric.key]}
+                        {reportCellText(totals, metric)}
                       </span>
                     </p>
                   ) : null}
@@ -500,16 +505,16 @@ function ReportViewer() {
                                 <p className="text-[0.76rem] text-muted-foreground">
                                   {g.items.length} kayıt
                                   {columns
-                                    .filter((c) => c.kind === 'number' && c.key !== metric?.key)
+                                    .filter((c) => c.kind === 'number' && c.key !== metric?.key && g.sums[c.key])
                                     .slice(0, 1)
-                                    .map((c) => ` · ${c.label} ${g.sums[c.key]}`)
+                                    .map((c) => ` · ${c.label} ${reportCellText(g.sums, c)}`)
                                     .join('')}
                                 </p>
                               </div>
                               <div className="shrink-0 text-right">
                                 {metric ? (
                                   <p className="text-[0.95rem] font-bold tabular-nums text-foreground">
-                                    {g.sums[metric.key]}
+                                    {reportCellText(g.sums, metric)}
                                   </p>
                                 ) : null}
                                 <p className="text-[0.74rem] font-semibold tabular-nums text-muted-foreground">
@@ -659,20 +664,24 @@ function ReportRow({
   expanded: boolean
   onToggle: () => void
 }) {
-  const title = primary ? row[primary.key] || '—' : '—'
+  const { key: titleKey, text: title } = reportRowTitle(columns, primary, row)
   const metricValue = metric ? parseReportNumber(row[metric.key]) : 0
   const share = metric && metricMax > 0 ? (Math.abs(metricValue) / metricMax) * 100 : 0
   const ratio = columns.find((c) => c.kind === 'percent')
-  const prev = comparing && primary ? prevByPrimary.get(row[primary.key] ?? '') : undefined
+  const prev = comparing && primary ? prevByPrimary.get(title) : undefined
   const isEmptyValue = (v: string | undefined) => !v || v === '—' || v === '0' || v === '0,00'
+  const hasUnit = (c: BossReportColumn) => reportCellText(row, c) !== (row[c.key] ?? '')
   const secondary = columns.filter(
     (c) =>
-      c.key !== primary?.key &&
+      c.key !== titleKey &&
       c.key !== metric?.key &&
       c.key !== ratio?.key &&
       c.key !== hideKey &&
+      !isMergedUnitColumn(c, columns) &&
       !isEmptyValue(row[c.key]),
   )
+  // Birimli miktar ("6,5 kg") satırın en çok aranan bilgisi; dar ekranda kesilmesin diye başa alınır.
+  secondary.sort((a, b) => Number(hasUnit(b)) - Number(hasUnit(a)))
 
   return (
     <div>
@@ -699,14 +708,14 @@ function ReportRow({
               <p className="mt-0.5 truncate text-[0.76rem] text-muted-foreground">
                 {secondary
                   .slice(0, 3)
-                  .map((c) => `${c.label} ${row[c.key]}`)
+                  .map((c) => reportSecondaryText(row, c))
                   .join(' · ')}
               </p>
             ) : null}
           </div>
           <div className="shrink-0 text-right">
             {metric ? (
-              <p className="text-[0.95rem] font-semibold tabular-nums text-foreground">{row[metric.key] || '—'}</p>
+              <p className="text-[0.95rem] font-semibold tabular-nums text-foreground">{reportCellText(row, metric) || '—'}</p>
             ) : null}
             <p className="flex items-center justify-end gap-1.5">
               {comparing && metric ? (
@@ -739,7 +748,7 @@ function ReportRow({
       {expanded ? (
         <dl className="flex flex-col gap-2.5 bg-surface-2/60 px-4 py-3.5">
           {columns
-            .filter((c) => c.key !== primary?.key)
+            .filter((c) => c.key !== titleKey && !isMergedUnitColumn(c, columns))
             .map((c) => {
               const prevValue = prev?.[c.key]
               const numeric = c.kind === 'money' || c.kind === 'number'
@@ -753,7 +762,7 @@ function ReportRow({
                         c.kind === 'text' ? 'break-words' : 'tabular-nums',
                       )}
                     >
-                      {row[c.key] || '—'}
+                      {reportCellText(row, c) || '—'}
                     </p>
                     {prev && numeric && prevValue ? (
                       <p className="text-[0.7rem] tabular-nums text-muted-foreground">önceki {prevValue}</p>
@@ -789,10 +798,10 @@ function TotalsCard({
       <dl className="mt-3 flex flex-col gap-2.5">
         {cols.map((c) => (
           <div key={c.key} className="flex items-baseline justify-between gap-4">
-            <dt className="min-w-0 truncate text-[0.84rem] text-muted-foreground">
+            <dt className="shrink-0 text-[0.84rem] text-muted-foreground">
               {c.label}
             </dt>
-            <dd className="shrink-0 text-right text-[1rem] font-bold tabular-nums text-foreground">{totals[c.key]}</dd>
+            <dd className="min-w-0 text-right text-[1rem] font-bold tabular-nums text-foreground">{reportCellText(totals, c)}</dd>
           </div>
         ))}
       </dl>

@@ -459,9 +459,63 @@ export function foldSearch(s: string): string {
     .trim()
 }
 
-/** Satır başlığı: ilk metin sütunu. */
+/**
+ * Satırın ne olduğunu söyleyen sütunlar. Bazı raporlarda tür, depo, kategori veya sipariş no önce gelir;
+ * onlar başlık olursa satırlar "Malzeme, Malzeme…" diye okunur.
+ */
+const PRIMARY_KEY_PRIORITY = ['name', 'material', 'product', 'orderNo']
+
+/** Satır başlığı: önce ad taşıyan sütun, yoksa ilk metin sütunu. */
 export function primaryColumn(columns: BossReportColumn[]): BossReportColumn | null {
-  return columns.find((c) => c.kind === 'text') ?? columns[0] ?? null
+  const text = columns.filter((c) => c.kind === 'text')
+  for (const k of PRIMARY_KEY_PRIORITY) {
+    const hit = text.find((c) => c.key === k)
+    if (hit) return hit
+  }
+  return text[0] ?? columns[0] ?? null
+}
+
+const isBlank = (v: string | undefined) => !v || v === '—'
+
+/**
+ * Satırın başlık metni ve alındığı sütun. Para hareketlerinde işlem türü her satırda aynı olabilir
+ * ("Tahsilat"); varsa ilgili hesap, o da yoksa açıklama yazılır.
+ */
+export function reportRowTitle(
+  columns: BossReportColumn[],
+  primary: BossReportColumn | null,
+  row: BossReportRow,
+): { key: string; text: string } {
+  const has = (k: string) => columns.some((c) => c.key === k)
+  if (primary?.key === 'type' && has('entity') && has('description')) {
+    for (const k of ['entity', 'description']) if (!isBlank(row[k])) return { key: k, text: row[k]! }
+  }
+  const text = primary ? row[primary.key] : ''
+  if (primary?.key === 'orderNo' && !isBlank(text)) return { key: 'orderNo', text: `Sipariş ${text}` }
+  return { key: primary?.key ?? '', text: text || '—' }
+}
+
+/** Birimiyle okunan miktar sütunları (adisyon sayısı, kullanım sayısı gibi sayımlar dışarıda). */
+const QTY_KEYS = new Set(['qty', 'expected', 'counted', 'variance'])
+
+/** Hücre metni; miktarın birimi ayrı sütundaysa yanına yazılır: "6,5 kg". */
+export function reportCellText(row: BossReportRow, column: BossReportColumn): string {
+  const v = row[column.key] ?? ''
+  const unit = row.unit
+  return column.kind === 'number' && QTY_KEYS.has(column.key) && !isBlank(v) && !isBlank(unit) ? `${v} ${unit}` : v
+}
+
+/** Birim, miktarın yanında yazıldığı için ayrıca gösterilmez. */
+export function isMergedUnitColumn(column: BossReportColumn, columns: BossReportColumn[]): boolean {
+  return column.key === 'unit' && columns.some((c) => c.kind === 'number' && QTY_KEYS.has(c.key))
+}
+
+/** Değeri tek başına anlaşılan sütunlar; satır altında etiketsiz yazılır. */
+const SELF_EXPLAINING_KEYS = new Set(['type', 'category', 'warehouse', 'movement', 'direction', 'unit', 'serviceType'])
+
+export function reportSecondaryText(row: BossReportRow, column: BossReportColumn): string {
+  const text = reportCellText(row, column)
+  return column.kind === 'datetime' || SELF_EXPLAINING_KEYS.has(column.key) || text !== (row[column.key] ?? '') ? text : `${column.label} ${text}`
 }
 
 const METRIC_KEY_PRIORITY = ['total', 'sales', 'amount', 'net', 'balance', 'value', 'cost']
@@ -498,10 +552,15 @@ export function groupableColumns(
 /** Sayısal sütunların cihazda hesaplanan toplamı (arama / grup alt toplamı). */
 export function sumReportRows(columns: BossReportColumn[], rows: BossReportRow[]): BossReportRow {
   const out: BossReportRow = {}
+  // Kilo ile adet toplanmaz: birimler farklıysa miktar toplamı boş bırakılır.
+  const units = columns.some((c) => c.key === 'unit') ? new Set(rows.map((r) => r.unit ?? '')) : null
+  if (units?.size === 1) out.unit = [...units][0]!
   for (const c of columns) {
     if (c.kind !== 'money' && c.kind !== 'number') continue
+    if (QTY_KEYS.has(c.key) && ((units && units.size > 1) || rows.some((r) => /\p{L}/u.test(r[c.key] ?? '')))) continue
     let sum = 0
-    for (const r of rows) sum += parseReportNumber(r[c.key])
+    // Reçete dökümündeki ara toplam satırları kalemlerin tekrarıdır.
+    for (const r of rows) if (r.rowKind !== 'subtotal') sum += parseReportNumber(r[c.key])
     out[c.key] = formatReportNumber(sum, c.kind)
   }
   return out

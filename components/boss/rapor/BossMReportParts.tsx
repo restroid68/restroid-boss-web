@@ -106,7 +106,12 @@ export function SummaryCards({
             <p
               className={cn(
                 'mt-1 truncate text-right font-bold tracking-tight tabular-nums',
-                wide ? 'text-[2rem] leading-tight' : 'text-[1.3rem]',
+                wide
+                  ? 'text-[2rem] leading-tight'
+                  : // Uzun tutar dar telefonda kesilmesin.
+                    c.value.length > 11
+                    ? 'text-[clamp(0.9rem,4.4vw,1.15rem)] leading-[1.95rem]'
+                    : 'text-[clamp(1rem,5.2vw,1.3rem)] leading-[1.95rem]',
                 // İlk büyük rakam nötr kalır; renk yalnızca uyarı/iyi-kötü anlamı taşıyanlarda.
                 wide || c.tone === 'sky' || c.tone === 'violet' || c.tone === 'cyan'
                   ? 'text-foreground'
