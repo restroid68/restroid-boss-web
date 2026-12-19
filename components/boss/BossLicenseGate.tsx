@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { Lock } from 'lucide-react'
 import { BossMSkeletonPage } from '@/components/boss/BossMSkeleton'
 import { bossFetch } from '@/lib/boss-api'
@@ -30,6 +30,10 @@ export default function BossLicenseGate({ children }: { children: ReactNode }) {
   const [hasSession, setHasSession] = useState(() => Boolean(readNativeSession()?.token))
   // App Store (3.1.1 / 3.1.3): iOS uygulamasında lisans / satın alma çağrışımı yapan metin gösterilmez.
   const ios = useNativeIos()
+
+  // İlk çizim sunucudan gelen iskeletle aynı olmalı; cihazdaki kayıt hemen ardından, ekrana boyanmadan önce okunur.
+  const [mounted, setMounted] = useState(false)
+  useLayoutEffect(() => setMounted(true), [])
 
   const load = useCallback(async () => {
     const session = readNativeSession()
@@ -66,6 +70,8 @@ export default function BossLicenseGate({ children }: { children: ReactNode }) {
   }, [load])
 
   const licenseOk = status?.ok || status?.superAdminBypass
+
+  if (!mounted) return <BossMSkeletonPage />
 
   // Cihazda geçerli kayıt varsa beklemeden aç; doğrulama arkada sürer.
   if (cached?.data && (cached.data.ok || cached.data.superAdminBypass) && !error && (!status || licenseOk)) {

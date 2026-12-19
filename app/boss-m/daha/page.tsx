@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeftRight,
   BadgeCheck,
+  Ban,
+  BarChart3,
   Banknote,
   BookUser,
   Boxes,
@@ -17,6 +19,7 @@ import {
   LogOut,
   Palette,
   PackageSearch,
+  PieChart,
   QrCode,
   Receipt,
   Repeat,
@@ -39,10 +42,62 @@ import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { ListGroup, ListRow, SectionTitle, type BossTone } from '@/components/boss/ui'
 import { useNativeIos } from '@/hooks/use-native-ios'
 import { onNativeSession, postToNative, readNativeSession, type BossNativeSession } from '@/lib/boss-bridge'
-import { foldSearch } from '@/lib/boss-reports'
+import { useBossLoad } from '@/hooks/use-boss-load'
+import {
+  BOSS_REPORT_AREA_LABEL,
+  bossReportHint,
+  bossReportHref,
+  bossReportId,
+  foldSearch,
+  loadBossReportCatalog,
+  type BossReportCatalog,
+} from '@/lib/boss-reports'
 
-type Item = { href: string; label: string; hint: string; icon: LucideIcon; tone: BossTone; hideOnIos?: boolean }
+type Item = { href: string; label: string; hint: string; icon: LucideIcon; tone: BossTone; hideOnIos?: boolean; keywords?: string }
 type Group = { title: string; items: Item[] }
+
+const EMPTY_CATALOG: BossReportCatalog = { reports: [], unavailable: [] }
+
+/** Menüde doğrudan duran raporlar; kalanı "Tüm raporlar"da ve aramada. */
+const MENU_REPORTS: Array<{ id: string; icon: LucideIcon; tone: BossTone }> = [
+  { id: 'orders:summary', icon: PieChart, tone: 'primary' },
+  { id: 'orders:product', icon: UtensilsCrossed, tone: 'info' },
+  { id: 'orders:personnel', icon: Users, tone: 'good' },
+  { id: 'orders:payment_type', icon: CreditCard, tone: 'warn' },
+  { id: 'orders:order_cancel', icon: Ban, tone: 'bad' },
+]
+
+const REPORT_SCREENS: Item[] = [
+  { href: '/boss-m/raporlar/sahip', label: 'Aylık rapor', hint: 'Dönem kârı ve maliyet özeti', icon: FileBarChart2, tone: 'good' },
+  { href: '/boss-m/raporlar/z', label: 'Z raporları', hint: 'Gün sonu kasa kapanışları', icon: Receipt, tone: 'primary' },
+  { href: '/boss-m/raporlar/vardiya', label: 'Nakit vardiyalar', hint: 'Çekmece teslimi, kasa açığı ve fazlası', icon: CalendarClock, tone: 'bad' },
+]
+
+/** Arama yokken seçili raporlar, aramada işletmeye açık raporların tamamı. */
+function reportGroup(catalog: BossReportCatalog, searching: boolean): Group {
+  const all = catalog.reports.map((r) => {
+    const id = bossReportId(r.area, r.key)
+    const menu = MENU_REPORTS.find((m) => m.id === id)
+    const item: Item = {
+      href: bossReportHref(r.area, r.key),
+      label: r.name,
+      hint: bossReportHint(r.area, r.key),
+      icon: menu?.icon ?? BarChart3,
+      tone: menu?.tone ?? 'primary',
+      keywords: `${BOSS_REPORT_AREA_LABEL[r.area]} ${r.group}`,
+    }
+    return { id, item }
+  })
+  const listed = searching ? all : MENU_REPORTS.flatMap((m) => all.filter((x) => x.id === m.id))
+  return {
+    title: 'Raporlar',
+    items: [
+      { href: '/boss-m/raporlar', label: 'Tüm raporlar', hint: 'Satış, muhasebe ve stok raporlarının listesi', icon: BarChart3, tone: 'primary' },
+      ...listed.map((x) => x.item),
+      ...REPORT_SCREENS,
+    ],
+  }
+}
 
 const GROUPS: Group[] = [
   {
@@ -59,9 +114,6 @@ const GROUPS: Group[] = [
     items: [
       { href: '/boss-m/siparisler/online', label: 'Online siparişler', hint: 'Yemek platformlarından gelenler', icon: ShoppingBag, tone: 'warn' },
       { href: '/boss-m/siparisler/qr', label: 'QR siparişler', hint: 'Masadan QR ile verilenler', icon: QrCode, tone: 'info' },
-      { href: '/boss-m/raporlar/z', label: 'Z raporları', hint: 'Gün sonu kasa kapanışları', icon: Receipt, tone: 'primary' },
-      { href: '/boss-m/raporlar/vardiya', label: 'Nakit vardiyalar', hint: 'Çekmece teslimi, kasa açığı ve fazlası', icon: CalendarClock, tone: 'bad' },
-      { href: '/boss-m/raporlar/sahip', label: 'Aylık rapor', hint: 'Dönem kârı ve maliyet özeti', icon: FileBarChart2, tone: 'good' },
     ],
   },
   {
@@ -114,6 +166,11 @@ export default function BossDahaPage() {
   const [session, setSession] = useState<BossNativeSession | null>(null)
   const [q, setQ] = useState('')
   const [confirmLogout, setConfirmLogout] = useState(false)
+  // Raporlar sekmesiyle aynı önbellek: liste ikinci kez indirilmez.
+  const { data: catalog } = useBossLoad(loadBossReportCatalog, EMPTY_CATALOG, {
+    cacheKey: 'page:rapor-katalog-hub',
+    ttlMs: 600_000,
+  })
 
   useEffect(() => {
     setSession(readNativeSession())
@@ -122,13 +179,13 @@ export default function BossDahaPage() {
 
   const groups = useMemo(() => {
     const needle = foldSearch(q.trim())
-    return GROUPS.map((g) => ({
+    return [reportGroup(catalog, Boolean(needle)), ...GROUPS].map((g) => ({
       ...g,
       items: g.items.filter(
-        (i) => !(ios && i.hideOnIos) && (!needle || foldSearch(`${i.label} ${i.hint} ${g.title}`).includes(needle)),
+        (i) => !(ios && i.hideOnIos) && (!needle || foldSearch(`${i.label} ${i.hint} ${g.title} ${i.keywords ?? ''}`).includes(needle)),
       ),
     })).filter((g) => g.items.length > 0)
-  }, [q, ios])
+  }, [q, ios, catalog])
 
   const fullName = session?.fullName?.trim() || ''
   const restaurant = session?.restaurantName?.trim() || 'Restroid Boss'
@@ -189,7 +246,7 @@ export default function BossDahaPage() {
             <SectionTitle>{g.title}</SectionTitle>
             <ListGroup className="mx-4">
               {g.items.map((i) => (
-                <ListRow key={i.href} icon={i.icon} iconTone={i.tone} title={i.label} subtitle={i.hint} href={i.href} />
+                <ListRow key={i.href} icon={i.icon} iconTone={i.tone} title={i.label} subtitle={i.hint || undefined} href={i.href} />
               ))}
             </ListGroup>
           </section>
