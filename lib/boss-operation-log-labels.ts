@@ -62,11 +62,33 @@ const EXTRA_ENTITY_TR: Record<string, string> = {
   product_catalog: 'Ürün kataloğu',
   online_order: 'Online sipariş',
   qr_menu_order: 'QR sipariş',
-  branch: 'Şube',
+  branch: 'İşletme',
   stock: 'Stok',
   inventory: 'Stok',
   inventory_count: 'Stok sayımı',
   settings: 'Ayarlar',
+}
+
+/**
+ * Panelden eşitlenen etiketlerin şube dili geçmeyen karşılıkları (tam anahtar eşleşmesi).
+ * Bu kayıtlar tek şubeli işletmede de oluşur; `hq_*` anahtarları yalnızca çok şubelide oluştuğu için burada yok.
+ */
+const NEUTRAL_LABEL_TR: Record<string, string> = {
+  payment_type_definition: 'Ödeme tipi',
+  tenant_branch_service_channels: 'Servis türleri',
+  restaurant_panel_notification: 'Panel bildirimi',
+  restaurant_panel_notification_read: 'Panel bildirimi (okundu)',
+  branch_business_profile: 'İşletme bilgileri',
+  restaurant_definitions_branch: 'İşletme tanımları',
+  printer_template_platform_sync: 'Yazıcı şablon güncellemesi',
+  printer_template_branch_overrides: 'Yazıcı şablon seçenekleri',
+  tenant_branch_logos: 'İşletme logoları',
+  tenant_payment_type_usage: 'Ödeme türü kullanımı',
+  tenant_hardware_definitions: 'Donanım tanımları',
+  tenant_production_area_definitions: 'Üretim yeri tanımları',
+  tenant_branch: 'İşletme kaydı',
+  branches: 'İşletme',
+  branch_overview: 'İşletme özeti',
 }
 
 /**
@@ -125,6 +147,7 @@ export function labelOpEntity(raw: string, locale?: BossUiLocale): string {
     )
   }
   return (
+    NEUTRAL_LABEL_TR[key] ||
     lookup(EXTRA_ENTITY_TR, key) ||
     lookup(BOSS_ENTITY_LABELS_TR, key) ||
     lookup(BOSS_PAGE_LABELS_TR, key) ||
@@ -140,5 +163,5 @@ export function labelOpPage(raw: string, locale?: BossUiLocale): string {
   if (loc === 'en') {
     return lookup(BOSS_PAGE_LABELS_EN, key) || labelOpEntity(raw, 'en')
   }
-  return lookup(BOSS_PAGE_LABELS_TR, key) || labelOpEntity(raw, 'tr')
+  return NEUTRAL_LABEL_TR[key] || lookup(BOSS_PAGE_LABELS_TR, key) || labelOpEntity(raw, 'tr')
 }

@@ -1179,7 +1179,7 @@ export async function loadUzaktanPage(): Promise<UzaktanPageData> {
     bridgeLabel: online ? 'Köprü çevrimiçi' : 'Köprü çevrimdışı',
     // Şube kodu gibi iç değerler gösterilmez: son görülme + sürüm.
     detail: [
-      online ? 'Şube sunucusu bağlı' : 'Bağlantı bekleniyor',
+      online ? 'İşletme sunucusu bağlı' : 'Bağlantı bekleniyor',
       !online && str(d.lastSeenAt) ? `son görülme ${fmtDateTime(d.lastSeenAt)}` : '',
       str(d.bridgeVersion) ? `sürüm ${str(d.bridgeVersion)}` : '',
       d.updateAvailable === true ? 'güncelleme var' : '',

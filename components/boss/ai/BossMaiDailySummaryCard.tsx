@@ -13,7 +13,6 @@ import { cn } from '@/lib/utils'
 
 const EMPTY: AnaDashboardData = {
   restaurantName: '',
-  branchLabel: '',
   dayDigest: emptyAnaDayDigest(),
   ownerBrief: emptyOwnerBrief(),
   kpis: ANA_KPIS.map((k) => ({ ...k, value: '—' })),
@@ -29,7 +28,6 @@ const EMPTY: AnaDashboardData = {
     topPerformerSales: null,
     initials: [],
   },
-  branches: [],
   channels: [],
   alerts: [],
   opsAlerts: [],

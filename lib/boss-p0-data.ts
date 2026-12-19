@@ -21,7 +21,6 @@ import {
 } from '@/lib/boss-api'
 import { BOSS_TTL, withBossCache } from '@/lib/boss-page-cache'
 import { formatBossDateTime, formatBossDayChip, bossTodayYmd, isBossYmd } from '@/lib/boss-wall-clock'
-import { bossBranchDisplayLabel } from '@/lib/boss-branch-display'
 import { buildAnaDayDigest, emptyAnaDayDigest, type AnaDayDigest } from '@/lib/boss-day-digest'
 import { readNativeSession, type BossNativeSession } from '@/lib/boss-bridge'
 import {
@@ -83,15 +82,6 @@ export type AnaStaffSummary = {
   initials: string[]
 }
 
-export type AnaBranchShare = {
-  id: string
-  name: string
-  revenue: number
-  share: number
-  trend: number
-  warning: boolean
-}
-
 export type AnaOpsAlert = {
   id: string
   title: string
@@ -125,7 +115,6 @@ export type AnaOwnerBrief = {
 
 export type AnaDashboardData = {
   restaurantName: string
-  branchLabel: string
   /** Seçili iş gününün özeti (panel «Günün özeti» ile aynı hesap). */
   dayDigest: AnaDayDigest
   ownerBrief: AnaOwnerBrief
@@ -135,7 +124,6 @@ export type AnaDashboardData = {
   platforms: AnaPlatformRow[]
   finance: AnaFinanceRow[]
   staff: AnaStaffSummary
-  branches: AnaBranchShare[]
   channels: ChannelCard[]
   alerts: AlertRow[]
   opsAlerts: AnaOpsAlert[]
@@ -488,7 +476,6 @@ function emptyAna(session: BossNativeSession | null, source: 'api' | 'mock'): An
   const channelShares = mapChannelShares([], new Map())
   return {
     restaurantName: session?.restaurantName || 'Restroid',
-    branchLabel: bossBranchDisplayLabel(session?.branchCode),
     dayDigest: emptyAnaDayDigest(),
     ownerBrief: emptyOwnerBrief(),
     kpis: ANA_KPIS.map((k) => ({ ...k })),
@@ -530,7 +517,6 @@ function emptyAna(session: BossNativeSession | null, source: 'api' | 'mock'): An
       },
     ],
     staff: emptyStaff(),
-    branches: [],
     channels: channelsFromShares(channelShares),
     alerts: [],
     opsAlerts: [],

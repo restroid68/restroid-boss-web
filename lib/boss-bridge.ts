@@ -32,7 +32,6 @@ export type BossToNativeMessage =
   | { type: 'speakPause' }
   | { type: 'speakResume' }
   | { type: 'speakStop' }
-  | { type: 'switchRestaurant' }
   | { type: 'openDrawer' }
   | { type: 'openMenu' }
   | { type: 'logout' }

@@ -1,18 +1,5 @@
 // ── RestroidBOSS Mock Data & Types ──────────────────────────────────────────
 
-// ── Shared ──────────────────────────────────────────────────────────────────
-
-export interface Branch {
-  id: string
-  name: string
-}
-
-export const BRANCHES: Branch[] = [
-  { id: 'b1', name: 'Merkez' },
-  { id: 'b2', name: 'Bağcılar' },
-  { id: 'b3', name: 'Kadıköy' },
-]
-
 // ── Ana Sayfa (/boss-m/ana) ──────────────────────────────────────────────────
 
 export interface KpiMetric {
@@ -125,7 +112,7 @@ export interface Account {
 }
 
 export const ACCOUNTS: Account[] = [
-  { id: 'acc1', name: 'Merkez Kasa',       type: 'cash', balance: '8.420',  currency: '₺' },
+  { id: 'acc1', name: 'Nakit Kasa',        type: 'cash', balance: '8.420',  currency: '₺' },
   { id: 'acc2', name: 'İş Bankası — Vaad', type: 'bank', balance: '42.750', currency: '₺' },
   { id: 'acc3', name: 'POS Cihazı',        type: 'pos',  balance: '12.927', currency: '₺' },
 ]
@@ -338,7 +325,7 @@ export interface StokWarehouse {
 }
 
 export const STOK_WAREHOUSES: StokWarehouse[] = [
-  { id: 'w1', name: 'Merkez Depo' },
+  { id: 'w1', name: 'Ana Depo' },
   { id: 'w2', name: 'Soğuk Depo' },
   { id: 'w3', name: 'Bar Deposu' },
 ]
@@ -740,7 +727,6 @@ export interface ReportCard {
 export const REPORT_CARDS: ReportCard[] = [
   { id: 'urun',     title: 'Ürün Satış',           purpose: 'En çok satan ürünler ve kategori bazlı satış hacmi', icon: 'bar' },
   { id: 'personel', title: 'Personel Performans',   purpose: 'Garson bazlı ciro, sipariş ve iptal karşılaştırması', icon: 'users' },
-  { id: 'sube',     title: 'Şube Karşılaştırma',   purpose: 'Şubeler arası ciro, konuk ve kapasite kıyası', icon: 'branch' },
 ]
 
 export type ReportPeriod = 'Bugün' | '7 Gün' | '30 Gün'

@@ -134,6 +134,8 @@ function pickProductName(o: Record<string, unknown>): string {
 const UID_RE = /\buid=\d+\b/i
 const TITLE_ONLY_RE =
   /^(İptal|İkram|Zayi|Hesap ayırma|Masa taşıma|Masalar birleştirildi|Masa birleştirme|İndirim|Ödeme|Ödeme iptal)\s*:?\s*$/i
+/** Eski Z bildirimleri ham şube koduyla kaydedildi: «Ali HQ şubesinde Z rapor aldı». */
+const Z_BRANCH_CODE_RE = /\s+\S+ şubesinde(?= Z rapor)/iu
 const MASA_ARROW_RE = /Masa\s+(\d+)\s*(?:→|->)\s*(\d+)/i
 
 const GENERIC_ACTOR_RE = /^(personel|garson|bir garson)$/iu
@@ -178,7 +180,7 @@ function actorFromNotification(raw: BossNotificationApiRow): string {
 
 export function displayBossNotificationSummary(raw: BossNotificationApiRow): string {
   const eventType = String(raw.eventType ?? '').trim()
-  const summary = String(raw.summary ?? '').trim()
+  const summary = String(raw.summary ?? '').trim().replace(Z_BRANCH_CODE_RE, '')
   const actor = actorFromNotification(raw)
   const table = String(raw.tableNumber ?? '').trim()
   const detail = (raw.detailJson ?? {}) as Record<string, unknown>

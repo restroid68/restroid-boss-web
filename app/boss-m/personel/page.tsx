@@ -316,7 +316,7 @@ export default function BossMPersonelPage() {
               <BossMEmptyState
                 icon={Users}
                 title={folded ? 'Eşleşen personel yok' : 'Personel kaydı yok'}
-                description={folded ? 'Aramayı değiştirin.' : 'Bu şubede henüz kadro görünmüyor.'}
+                description={folded ? 'Aramayı değiştirin.' : 'Henüz kadro görünmüyor.'}
               />
             )
           ) : (

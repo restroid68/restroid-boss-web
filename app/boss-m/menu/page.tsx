@@ -242,7 +242,7 @@ export default function BossMMenuPage() {
             title={items.length === 0 ? 'Menüde ürün yok' : 'Ürün bulunamadı'}
             description={
               items.length === 0
-                ? 'Bu şubede henüz katalog ürünü yok.'
+                ? 'Henüz katalog ürünü yok.'
                 : 'Arama veya filtre kriterlerinizi değiştirin.'
             }
             action={
