@@ -679,7 +679,9 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
     const qrCount = num(qrPending.data?.count)
     const liveOrders = openTables + onlineCount + qrCount
 
-    const personelRaw = Array.isArray(personel.data?.items)
+    const personelRaw = Array.isArray(personel.data)
+      ? (personel.data as unknown[])
+      : Array.isArray(personel.data?.items)
       ? personel.data!.items!
       : Array.isArray(personel.data?.personnel)
         ? personel.data!.personnel!
@@ -957,12 +959,12 @@ export async function loadFinansDashboard(): Promise<FinansDashboardData> {
   const [sales, tx, shifts] = await Promise.all([
     fetchSalesAnalysisTodayFull(),
     withBossCache(
-      'api:accounting-tx:today:20',
+      'api:accounting-tx:today:40',
       BOSS_TTL.kpi,
       () =>
         bossFetch<{ items?: unknown[]; transactions?: unknown[] }>(
           '/api/accounting/transactions',
-          { query: { page: '1', pageSize: '20', from: day, to: day } },
+          { query: { take: '40', from: day, to: day } },
         ),
       { isCacheable: (r) => r.ok },
     ),
@@ -1004,12 +1006,15 @@ export async function loadFinansDashboard(): Promise<FinansDashboardData> {
     const row = asMap(raw) ?? {}
     const amount = num(row.amount ?? row.signedAmount)
     const positive = amount >= 0
+    // API: type (enum) + description + account{name} + occurredAt (UTC) — başlık/saat buradan türetilir.
+    const typeLabel = accountingTypeLabelTR(String(row.type ?? ''))
+    const accountName = String(asMap(row.account)?.name ?? '').trim()
     return {
       id: String(row.id ?? i),
       icon: 'wallet',
-      title: String(row.title ?? row.typeLabel ?? row.type ?? 'Hareket'),
-      sub: String(row.accountName ?? row.note ?? ''),
-      time: String(row.createdAt ?? '').slice(11, 16) || '--:--',
+      title: String(row.description ?? '').trim() || typeLabel || 'Hareket',
+      sub: accountName || typeLabel,
+      time: formatBossEventTime(String(row.occurredAt ?? row.createdAt ?? '')) || '--:--',
       amount: `${positive ? '+' : '-'}₺${formatMoneyTR(Math.abs(amount))}`,
       sign: positive ? 'positive' : 'negative',
     }
@@ -1192,12 +1197,12 @@ export async function loadAnaFinanceSheet(
     }
 
     const tx = await withBossCache(
-      `api:accounting-tx:${selectedDay}:50`,
+      `api:accounting-tx:${selectedDay}:400`,
       BOSS_TTL.kpi,
       () =>
         bossFetch<{ items?: unknown[]; transactions?: unknown[] }>(
           '/api/accounting/transactions',
-          { query: { page: '1', pageSize: '50', from: selectedDay, to: selectedDay } },
+          { query: { take: '400', from: selectedDay, to: selectedDay } },
         ),
       { isCacheable: (r) => r.ok },
     )

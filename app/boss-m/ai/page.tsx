@@ -255,11 +255,21 @@ function buildAssistantCard(
   return undefined
 }
 
+/** İlk açılışta tek dokunuşla sorulabilen örnekler. */
+const STARTERS = [
+  'Bugün ne kadar ciro yaptık?',
+  'Bu hafta en çok satan 10 ürün',
+  'Bugün yapılan iptal ve ikramlar',
+  'Bu ay geçen aya göre nasıl gidiyor?',
+  'Hangi garson en çok satış yaptı?',
+  'Kasada ve bankada ne kadar para var?',
+]
+
 const WELCOME: ChatMessage = {
   id: '1',
   role: 'assistant',
   time: makeTime(),
-  text: 'Merhaba. Satış, gider, stok, kurye ve cari hesaplar hakkında soru sorabilirsin. Alttan Komutlar ile hazır analiz seçebilir veya sık kullandıklarını yıldızlayabilirsin.',
+  text: 'Merhaba. Satış, gider, stok, kurye ve cari hesaplar hakkında yazarak ya da mikrofona basıp konuşarak soru sorabilirsin.',
 }
 
 export default function BossMaiPage() {
@@ -361,6 +371,8 @@ export default function BossMaiPage() {
   )
 
   useEffect(() => {
+    // İlk açılışta (yalnız karşılama mesajı) üstteki günlük özet görünür kalsın.
+    if (messages.length <= 1 && !thinking) return
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, thinking, suggestions])
 
@@ -560,7 +572,7 @@ export default function BossMaiPage() {
     <div
       className={cn(
         'flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent',
-        !keyboardOpen && 'pb-8',
+        !keyboardOpen && 'pb-1',
       )}
       style={
         keyboardOpen && keyboardInset > 0
@@ -599,10 +611,6 @@ export default function BossMaiPage() {
               )}
             </button>
             <BossAiTokenChip />
-            <span className="flex h-7 items-center gap-1.5 rounded-full border border-success/25 bg-success/15 px-2.5">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
-              <span className="text-[11px] font-medium text-success">Aktif</span>
-            </span>
           </div>
         }
       />
@@ -614,6 +622,21 @@ export default function BossMaiPage() {
           {messages.map((msg) => (
             <BossMaiChatBubble key={msg.id} message={msg} ttsVoice={ttsVoice} />
           ))}
+
+          {!thinking && messages.length === 1 && (
+            <div className="flex flex-col gap-2 pl-9">
+              {STARTERS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => void handleSend(s)}
+                  className="rounded-2xl border border-border bg-card px-3.5 py-2.5 text-left text-[13px] font-medium text-foreground active:bg-surface-2"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
 
           {!thinking && suggestions.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pl-9">

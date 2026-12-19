@@ -222,14 +222,25 @@ export async function loadCatalogPage(): Promise<CatalogPageData> {
       const session = readNativeSession()
       if (!session?.token) return empty
 
+      // 200 ürün sınırı yok: toplam bitene kadar 500'lük sayfalarla çekilir (güvenlik sınırı 3000).
+      const PAGE = 500
       const res = await bossFetch<{ rows?: CatalogRow[]; total?: number }>(
         '/api/products/catalog/page',
-        { query: { offset: '0', limit: '200' } },
+        { query: { offset: '0', limit: String(PAGE) } },
       )
       if (!res.ok || !res.data) {
         return { items: [], categories: ['Tümü'], products: [], productCategories: ['Tümü'], source: 'api' }
       }
       const rows = asList(res.data.rows) as CatalogRow[]
+      const total = num(res.data.total)
+      for (let offset = PAGE; offset < Math.min(total, 3000) && rows.length < total; offset += PAGE) {
+        const more = await bossFetch<{ rows?: CatalogRow[] }>('/api/products/catalog/page', {
+          query: { offset: String(offset), limit: String(PAGE) },
+        })
+        const chunk = asList(more.data?.rows) as CatalogRow[]
+        if (!more.ok || !chunk.length) break
+        rows.push(...chunk)
+      }
       if (!rows.length) {
         return { items: [], categories: ['Tümü'], products: [], productCategories: ['Tümü'], source: 'api' }
       }
@@ -388,12 +399,20 @@ export async function loadPersonelPage(): Promise<PersonelPageData> {
   const session = readNativeSession()
   if (!session?.token) return { list: [], source: 'mock' }
 
-  const res = await bossFetch<{ items?: unknown[]; personnel?: unknown[]; rows?: unknown[] }>(
-    '/api/restaurant/personnel',
-  )
-  if (!res.ok || !res.data) return { list: [], source: 'api' }
+  // API düz dizi döner; eski {items|personnel|rows} sarmalı da kabul edilir.
+  const res = await bossFetch<unknown>('/api/restaurant/personnel')
+  if (!res.ok || !res.data) {
+    throw new Error(
+      res.status === 403
+        ? 'Personel listesini görme yetkiniz yok.'
+        : res.error || 'Personel listesi alınamadı.',
+    )
+  }
 
-  const raw = asList(res.data.items ?? res.data.personnel ?? res.data.rows)
+  const wrapped = asMap(res.data)
+  const raw = Array.isArray(res.data)
+    ? (res.data as unknown[])
+    : asList(wrapped?.items ?? wrapped?.personnel ?? wrapped?.rows)
   if (!raw.length) return { list: [], source: 'api' }
 
   const list: PersonelRow[] = raw.map((r, i) => {
@@ -405,12 +424,12 @@ export async function loadPersonelPage(): Promise<PersonelPageData> {
     return {
       id: str(row.id ?? row.uuid ?? i),
       name,
-      role: mapRole(row.roleName ?? row.role ?? row.title),
+      role: mapRole(row.roleName ?? row.posRoleName ?? row.role ?? row.title),
       active: row.active !== false && row.isActive !== false && row.status !== 'passive',
       salesTotal: '—',
       cancelRate: '—',
       orderCount: num(row.orderCount ?? 0),
-      startDate: fmtDateShort(row.startDate ?? row.hiredAt ?? row.createdAt),
+      startDate: fmtDateShort(row.hireDate ?? row.startDate ?? row.hiredAt ?? row.createdAt),
       phone: str(row.phone ?? row.mobile ?? '—', '—'),
       auditEvents: [],
     }
@@ -486,15 +505,14 @@ export async function loadKanallarPage(): Promise<KanallarPageData> {
             row.enabled === true ||
             row.isEnabled === true ||
             row.active === true
-          // Restoranda kapalı tür (Self / Oda vb.) Boss listesinde yok
-          if (!enabled) return null
+          // Kapalı kanal da listede kalır — Boss'tan kapatılan kanal buradan tekrar açılabilsin.
           const label =
             /^dine[\s_-]*in$/i.test(code) || /^dine[\s_-]*in$/i.test(meta.label) ? 'Masa' : meta.label
           return {
             id: code,
             label,
             description: meta.description,
-            enabled: true,
+            enabled,
           }
         })
         .filter((c): c is ServiceChannel => c != null)
@@ -549,7 +567,10 @@ async function loadStokHubUncached(): Promise<StokHubData> {
       semiProducts?: unknown[]
       finishedProducts?: unknown[]
     }>('/api/stock/definitions'),
-    bossFetch<{ balances?: Record<string, string> }>('/api/stock/balances'),
+    bossFetch<{
+      balances?: Record<string, string>
+      balancesByWarehouse?: Record<string, Record<string, string>>
+    }>('/api/stock/balances'),
     bossFetch<{ items?: unknown[]; rows?: unknown[] }>('/api/stock/inventory-counts', {
       query: { page: '1', pageSize: '20' },
     }),
@@ -577,30 +598,51 @@ async function loadStokHubUncached(): Promise<StokHubData> {
 
   const defaultWh = warehouses[0]?.id ?? 'w1'
   const balances = balRes.data?.balances ?? {}
+  const byWarehouse = balRes.data?.balancesByWarehouse ?? {}
+  /** Kalemin en çok bulunduğu depo — depo filtresi gerçek konuma göre çalışsın. */
+  const mainWarehouseOf = (keys: string[]): string => {
+    let best = ''
+    let bestQty = 0
+    for (const [wid, bucket] of Object.entries(byWarehouse)) {
+      for (const k of keys) {
+        const q = num(bucket?.[k] ?? 0)
+        if (q > bestQty) {
+          bestQty = q
+          best = wid
+        }
+      }
+    }
+    return best || defaultWh
+  }
 
   const materials = asList(defRes.data?.materials)
   const semis = asList(defRes.data?.semiProducts)
   const finished = asList(defRes.data?.finishedProducts)
-  const defs = [...materials, ...semis, ...finished]
+  // «Yalnız maliyet» kartlarında miktar tutulmaz — stok listesine ve kritik sayısına girmez.
+  const defs = [...materials, ...semis, ...finished].filter(
+    (raw) => asMap(raw)?.stockTracked !== false,
+  )
 
   const items: StokItem[] = defs.map((raw, i) => {
     const row = asMap(raw) ?? {}
     const id = str(row.id ?? row.code ?? i)
     const code = str(row.code ?? row.id, id)
+    const everStocked = code in balances || id in balances
     const qty = num(balances[code] ?? balances[id] ?? 0)
     const minStock = num(row.minStock ?? row.minQty ?? 0)
     let status: StokItem['status'] = 'normal'
-    if (qty <= 0) status = 'tukendi'
+    // Hiç giriş yapılmamış ve eşiği olmayan kart «tükendi» sayılmaz.
+    if (qty <= 0) status = everStocked || minStock > 0 ? 'tukendi' : 'normal'
     else if (minStock > 0 && qty < minStock) status = 'kritik'
-    const unitCost = num(row.unitCost ?? 0)
+    const unitCost = num(row.unitCost ?? row.totalCost ?? 0)
     return {
       id,
       name: str(row.name, code),
       code,
-      warehouseId: defaultWh,
+      warehouseId: mainWarehouseOf([code, id]),
       stock: qty,
       unit: formatStockUnit(row.unitName ?? row.unitSymbol ?? row.unit ?? row.unitId),
-      minStock: minStock || 1,
+      minStock,
       status,
       lastMovement: '—',
       value: `₺${formatMoneyTR(qty * unitCost)}`,
@@ -616,7 +658,7 @@ async function loadStokHubUncached(): Promise<StokHubData> {
   const countItems = asList(countsRes.data?.items ?? countsRes.data?.rows)
   const acikSayim = countItems.filter((c) => {
     const st = str(asMap(c)?.status).toLowerCase()
-    return st.includes('open') || st.includes('sayım') || st.includes('sayim') || st === 'in_progress'
+    return st === 'draft' || st.includes('open') || st === 'in_progress'
   }).length
 
   // Bugünkü fire: satış analizi özetindeki waste; hesaplanamıyorsa 0
@@ -677,8 +719,8 @@ export async function loadSayimlarPage(): Promise<SayimlarPageData> {
       id: str(row.id ?? i),
       warehouseId: str(row.warehouseId ?? row.warehouse_id ?? hub.warehouses[0]?.id),
       status: open ? 'Sayımda' : 'Kapalı',
-      counted: num(row.countedLines ?? row.counted ?? row.lineCount),
-      total: num(row.totalLines ?? row.total ?? row.expectedCount ?? 0),
+      counted: num(row.countedLineCount ?? row.countedLines ?? row.counted ?? 0),
+      total: num(row.lineCount ?? row.totalLines ?? row.total ?? row.expectedCount ?? 0),
       createdBy: str(row.createdByName ?? row.createdBy ?? row.userName, '—'),
       date: fmtDateTime(row.createdAt ?? row.startedAt ?? row.date),
     }
@@ -700,14 +742,16 @@ export async function loadTransfersPage(): Promise<TransfersPageData> {
     return { transfers: [], warehouses: hub.warehouses, source: 'mock' }
   }
 
-  const res = await bossFetch<{ items?: unknown[]; rows?: unknown[] }>('/api/stock/transfers', {
-    query: { page: '1', pageSize: '50' },
-  })
+  // API düz dizi döner (en yeni 200 transfer).
+  const res = await bossFetch<unknown>('/api/stock/transfers')
   if (!res.ok) {
     return { transfers: [], warehouses: hub.warehouses, source: 'api' }
   }
 
-  const raw = asList(res.data?.items ?? res.data?.rows)
+  const wrapped = asMap(res.data)
+  const raw = Array.isArray(res.data)
+    ? (res.data as unknown[])
+    : asList(wrapped?.items ?? wrapped?.rows)
   if (!raw.length) {
     return { transfers: [], warehouses: hub.warehouses, source: 'api' }
   }
@@ -716,18 +760,23 @@ export async function loadTransfersPage(): Promise<TransfersPageData> {
     const row = asMap(r) ?? {}
     const st = str(row.status).toLowerCase()
     let status: StokTransfer['status'] = 'Bekleyen'
-    if (st.includes('complete') || st.includes('done') || st.includes('tamam')) status = 'Tamamlanan'
-    else if (st.includes('transit') || st.includes('ship') || st.includes('yolda')) status = 'Yolda'
+    // draft → bekleyen · shipped → yolda · received / variance / cancelled → tamamlanan
+    if (st === 'received' || st === 'variance' || st === 'cancelled' || st.includes('complete'))
+      status = 'Tamamlanan'
+    else if (st === 'shipped' || st.includes('transit')) status = 'Yolda'
+    const stateNote =
+      st === 'cancelled' ? 'İptal edildi' : st === 'variance' ? 'Farklı teslim alındı' : ''
+    const note = [stateNote, str(row.note ?? row.memo)].filter(Boolean).join(' · ')
+    const lines = Array.isArray(row.items) ? row.items : Array.isArray(row.lines) ? row.lines : null
     return {
       id: str(row.id ?? i),
-      fromWarehouseId: str(row.fromWarehouseId ?? row.from_warehouse_id ?? row.sourceWarehouseId),
-      toWarehouseId: str(row.toWarehouseId ?? row.to_warehouse_id ?? row.targetWarehouseId),
-      itemCount: num(
-        row.itemCount ?? row.lineCount ?? (Array.isArray(row.lines) ? row.lines.length : 1),
-      ),
+      // Depo adı API'den hazır gelir; ekran id → ad eşlemesinde bulamazsa değeri aynen gösterir.
+      fromWarehouseId: str(row.fromWarehouseName ?? row.fromWarehouseId ?? row.sourceWarehouseId, '—'),
+      toWarehouseId: str(row.toWarehouseName ?? row.toWarehouseId ?? row.targetWarehouseId, '—'),
+      itemCount: num(row.itemCount ?? row.lineCount ?? (lines ? lines.length : 0)),
       status,
-      time: fmtDateTime(row.createdAt ?? row.updatedAt),
-      note: str(row.note ?? row.memo) || undefined,
+      time: fmtDateTime(row.shippedAt ?? row.createdAt ?? row.updatedAt),
+      note: note || undefined,
     }
   })
 
@@ -767,8 +816,7 @@ export async function loadFirePage(): Promise<FirePageData> {
         kind: 'outbound',
         from: ymdDaysAgo(29),
         to: todayYmd(),
-        page: '1',
-        pageSize: '100',
+        take: '100',
       },
     },
   )
@@ -1129,10 +1177,15 @@ export async function loadUzaktanPage(): Promise<UzaktanPageData> {
   return {
     bridgeOnline: online,
     bridgeLabel: online ? 'Köprü çevrimiçi' : 'Köprü çevrimdışı',
-    detail: str(
-      d.branchCode ?? d.lastSeenAt ?? d.message,
-      online ? 'Şube motoru bağlı' : 'Bağlantı bekleniyor',
-    ),
+    // Şube kodu gibi iç değerler gösterilmez: son görülme + sürüm.
+    detail: [
+      online ? 'Şube sunucusu bağlı' : 'Bağlantı bekleniyor',
+      !online && str(d.lastSeenAt) ? `son görülme ${fmtDateTime(d.lastSeenAt)}` : '',
+      str(d.bridgeVersion) ? `sürüm ${str(d.bridgeVersion)}` : '',
+      d.updateAvailable === true ? 'güncelleme var' : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
     source: 'api',
   }
 }
@@ -1266,18 +1319,34 @@ export async function loadCarilerPage(): Promise<CarilerPageData> {
   const session = readNativeSession()
   if (!session?.token) return { list: [], source: 'mock' }
 
-  const listQuery = { page: '1', take: '80', sortBy: 'fullName', sortDir: 'asc' }
+  // API sayfa başına en çok 100 kayıt verir — kısa sayfa gelene kadar devam (en çok 10 sayfa).
+  const fetchAll = async (path: string, key: 'customers' | 'suppliers') => {
+    const out: unknown[] = []
+    let ok = false
+    let error: string | undefined
+    for (let page = 1; page <= 10; page++) {
+      const res = await bossFetch<Record<string, unknown>>(path, {
+        query: { page: String(page), take: '100', sortBy: 'fullName', sortDir: 'asc' },
+      })
+      if (!res.ok) {
+        error = res.error
+        break
+      }
+      ok = true
+      const chunk = asList(res.data?.items ?? res.data?.rows ?? res.data?.[key])
+      out.push(...chunk)
+      if (chunk.length < 100) break
+    }
+    return { rows: out, ok, error }
+  }
   const [cust, supp] = await Promise.all([
-    bossFetch<{ items?: unknown[]; rows?: unknown[]; customers?: unknown[] }>('/api/customers', {
-      query: listQuery,
-    }),
-    bossFetch<{ items?: unknown[]; rows?: unknown[]; suppliers?: unknown[] }>('/api/suppliers', {
-      query: listQuery,
-    }),
+    fetchAll('/api/customers', 'customers'),
+    fetchAll('/api/suppliers', 'suppliers'),
   ])
+  if (!cust.ok && !supp.ok) throw new Error(cust.error || supp.error || 'Cari listesi alınamadı.')
 
-  const custRaw = asList(cust.data?.items ?? cust.data?.rows ?? cust.data?.customers)
-  const suppRaw = asList(supp.data?.items ?? supp.data?.rows ?? supp.data?.suppliers)
+  const custRaw = cust.rows
+  const suppRaw = supp.rows
 
   if (!custRaw.length && !suppRaw.length) return { list: [], source: 'api' }
 
@@ -1640,13 +1709,49 @@ export async function loadSahipPage(): Promise<SahipPageData> {
   const session = readNativeSession()
   if (!session?.token) return { months: [], source: 'mock' }
 
-  const res = await bossFetch<Record<string, unknown>>('/api/finance/owner-overview', {
-    query: { days: '30' },
+  // Takvim ayı bazında son 4 ay (başlık = gerçekten o ayın verisi; «son 30 gün» değil).
+  const [ty, tm] = todayYmd().split('-').map(Number)
+  const yms = [0, 1, 2, 3].map((back) => {
+    const dt = new Date(Date.UTC(ty, tm - 1 - back, 1))
+    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`
   })
-  if (!res.ok || !res.data) return { months: [], source: 'api' }
+  const results = await Promise.all(
+    yms.map((ym) =>
+      withBossCache(
+        `api:owner-overview:${ym}`,
+        BOSS_TTL.accounting,
+        () =>
+          bossFetch<Record<string, unknown>>('/api/finance/owner-overview', {
+            query: { month: ym },
+            timeoutMs: 30_000,
+          }),
+        { isCacheable: (r) => Boolean(r.ok && r.data) },
+      ),
+    ),
+  )
+  if (!results[0].ok || !results[0].data) return { months: [], source: 'api' }
 
+  const built = results.map((res, i) => (res.ok && res.data ? buildSahipMonth(res.data, yms[i]) : null))
+  const months: SahipAylik[] = []
+  built.forEach((m, i) => {
+    if (!m) return
+    const prev = built[i + 1]
+    const ciroDelta =
+      prev && prev.ciroValue > 0
+        ? `${m.ciroValue >= prev.ciroValue ? '+' : '-'}%${Math.abs(((m.ciroValue - prev.ciroValue) / prev.ciroValue) * 100).toFixed(1)}`
+        : '—'
+    // İlk ay hariç, hiç cirosu olmayan eski aylar listelenmez.
+    if (i > 0 && m.ciroValue <= 0) return
+    months.push({ ...m.row, ciroDelta })
+  })
+  return { months, source: 'api' }
+}
+
+function buildSahipMonth(
+  d: Record<string, unknown>,
+  ym: string,
+): { row: SahipAylik; ciroValue: number } {
   // Cloud FinanceOwnerOverview: sales.summary + periodInsight + payrollByType
-  const d = res.data
   const sales = asMap(d.sales) ?? {}
   const summary = asMap(sales.summary) ?? {}
   const insight = asMap(d.periodInsight) ?? {}
@@ -1669,8 +1774,12 @@ export async function loadSahipPage(): Promise<SahipPageData> {
         ? `${((maliyet / ciro) * 100).toFixed(1)}%`
         : '—'
 
-  const now = new Date()
-  const monthLabel = now.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })
+  const [yy, mm] = ym.split('-').map(Number)
+  const monthLabel = new Date(Date.UTC(yy, mm - 1, 1, 12)).toLocaleDateString('tr-TR', {
+    timeZone: 'UTC',
+    month: 'long',
+    year: 'numeric',
+  })
   const current: SahipAylik = {
     month: monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1),
     ciro: `₺${formatMoneyTR(ciro)}`,
@@ -1684,8 +1793,35 @@ export async function loadSahipPage(): Promise<SahipPageData> {
     closedShifts: Math.max(0, Math.floor(num(asMap(d.cashShiftVariance)?.closedCount))),
   }
 
-  // API varken örnek geçmiş aylar gösterilmez — yalnızca gerçek dönem.
-  return { months: [current], source: 'api' }
+  return { row: current, ciroValue: ciro }
+}
+
+/** Z saati: ISO (UTC) gelirse İstanbul'a çevrilir; yerel "YYYY-MM-DD HH:mm" ise aynen. */
+function zClock(raw: string): string {
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) {
+    const d = new Date(raw)
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })
+    }
+  }
+  return raw.slice(11, 16) || '--:--'
+}
+
+function zDay(raw: string): string {
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) {
+    const d = new Date(raw)
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', year: 'numeric' })
+    }
+  }
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw)
+  if (!m) return fmtDateShort(raw)
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)).toLocaleDateString('tr-TR', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 }
 
 export type ZPageData = {
@@ -1713,12 +1849,16 @@ export async function loadZReportsPage(): Promise<ZPageData> {
       zNo: zNo > 0 ? `Z-${zNo}` : str(row.sourceEventId, `Z-${i + 1}`).slice(0, 12),
       terminal: str(row.cashRegisterLabels, 'Kasa'),
       total: `₺${formatMoneyTR(num(row.totalSales ?? row.productAmount))}`,
-      // Liste API'sinde ödeme kırılımı yok — örnek rakam basma.
+      // Liste API'sinde ödeme kırılımı / fiş sayısı yok — onun yerine gerçek alanlar.
       nakit: '—',
       kart: '—',
-      time: reportAt.slice(11, 16) || '--:--',
-      date: fmtDateShort(reportAt),
+      time: zClock(reportAt),
+      date: zDay(reportAt),
       receiptCount: 0,
+      cashier: str(row.cashierName),
+      discountTotal: `₺${formatMoneyTR(num(row.discountAmount))}`,
+      compTotal: `₺${formatMoneyTR(num(row.complimentaryAmount))}`,
+      lossTotal: `₺${formatMoneyTR(num(row.lossAmount))}`,
       cancelTotal: `₺${formatMoneyTR(num(row.productCanceledAmount))}`,
       cashCountDifference: num(row.cashCountDifference),
       cashShiftVariance: num(row.cashShiftVariance),

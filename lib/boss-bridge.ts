@@ -27,6 +27,7 @@ export type BossSpeechNativeStatus = 'loading' | 'playing' | 'paused' | 'ended' 
 
 export type BossToNativeMessage =
   | { type: 'openMic' }
+  | { type: 'stopMic' }
   | { type: 'speak'; text: string; voice?: 'device' | 'cloud' }
   | { type: 'speakPause' }
   | { type: 'speakResume' }
@@ -59,6 +60,14 @@ type CacheClearHandler = () => void
 type NotificationsHandler = (enabled: boolean) => void
 type SpeechHandler = (status: BossSpeechNativeStatus) => void
 
+/** Mikrofon durumu — dinleniyor / ara metin / bitti / hata (mesaj kullanıcıya gösterilir). */
+export type BossMicNativeEvent = {
+  state: 'listening' | 'partial' | 'done' | 'error'
+  text?: string
+  message?: string
+}
+type MicHandler = (event: BossMicNativeEvent) => void
+
 export type BossIapNativeEvent =
   | { type: 'products'; products: Array<{ productId: string; price: string }> }
   | { type: 'pending'; productId?: string }
@@ -71,6 +80,7 @@ const sessionHandlers = new Set<SessionHandler>()
 const cacheClearHandlers = new Set<CacheClearHandler>()
 const notificationsHandlers = new Set<NotificationsHandler>()
 const speechHandlers = new Set<SpeechHandler>()
+const micHandlers = new Set<MicHandler>()
 const iapHandlers = new Set<IapHandler>()
 
 declare global {
@@ -86,6 +96,7 @@ declare global {
     __RESTROID_BOSS_ON_CACHE_CLEAR__?: CacheClearHandler
     __RESTROID_BOSS_ON_NOTIFICATIONS__?: NotificationsHandler
     __RESTROID_BOSS_ON_SPEECH__?: SpeechHandler
+    __RESTROID_BOSS_ON_MIC__?: MicHandler
     __RESTROID_BOSS_ON_IAP__?: IapHandler
   }
 }
@@ -133,6 +144,15 @@ function installGlobalFanout() {
     for (const h of speechHandlers) {
       try {
         h(status)
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  window.__RESTROID_BOSS_ON_MIC__ = (event: BossMicNativeEvent) => {
+    for (const h of micHandlers) {
+      try {
+        h(event)
       } catch {
         /* ignore */
       }
@@ -231,6 +251,16 @@ export function onNativeSpeech(handler: SpeechHandler): () => void {
   speechHandlers.add(handler)
   return () => {
     speechHandlers.delete(handler)
+  }
+}
+
+/** Flutter mikrofon durumu — yazma alanı «dinleniyor» göstergesi ve hata mesajı için. */
+export function onNativeMic(handler: MicHandler): () => void {
+  if (typeof window === 'undefined') return () => {}
+  installGlobalFanout()
+  micHandlers.add(handler)
+  return () => {
+    micHandlers.delete(handler)
   }
 }
 
