@@ -16,9 +16,10 @@ function ZDetailPanel({ report, onClose }: { report: ZReport; onClose: () => voi
     { label: 'Z Raporu No',     value: report.zNo,            icon: Receipt },
     { label: 'Terminal',        value: report.terminal,       icon: Printer },
     { label: 'Toplam Ciro',     value: report.total,          icon: Receipt,    accent: 'text-success' },
-    { label: 'Nakit',           value: report.nakit,          icon: Banknote },
-    { label: 'Kart',            value: report.kart,           icon: CreditCard },
-    { label: 'Fiş Sayısı',      value: `${report.receiptCount} adet`, icon: Receipt },
+    ...(report.cashier ? [{ label: 'Kasiyer', value: report.cashier, icon: Receipt }] : []),
+    ...(report.discountTotal ? [{ label: 'İndirim', value: report.discountTotal, icon: Banknote }] : []),
+    ...(report.compTotal ? [{ label: 'İkram', value: report.compTotal, icon: Banknote }] : []),
+    ...(report.lossTotal ? [{ label: 'Zayi', value: report.lossTotal, icon: AlertTriangle }] : []),
     { label: 'İptal Tutarı',    value: report.cancelTotal,    icon: AlertTriangle, accent: 'text-danger' },
     { label: 'Kasa sayım farkı', value: `₺${formatMoneyTR(report.cashCountDifference, 2)}`, icon: AlertTriangle, accent: Math.abs(report.cashCountDifference) > 0.009 ? 'text-warning' : undefined },
     { label: 'Nakit vardiya farkı', value: `₺${formatMoneyTR(report.cashShiftVariance, 2)}`, icon: Banknote, accent: Math.abs(report.cashShiftVariance) > 0.009 ? 'text-warning' : undefined },
@@ -144,7 +145,7 @@ export default function BossMZRaporlarPage() {
                       </span>
                     </div>
                     <div className="flex items-center gap-3 mt-0.5">
-                      <span className="text-[10px] text-muted-foreground">{r.receiptCount} fiş</span>
+                      <span className="text-[10px] text-muted-foreground">{r.cashier || r.date}</span>
                       {parseInt(r.cancelTotal.replace(/\D/g, ''), 10) > 0 && (
                         <span className="text-[10px] text-danger font-medium">{r.cancelTotal} iptal</span>
                       )}

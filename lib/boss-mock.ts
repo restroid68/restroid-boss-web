@@ -606,6 +606,10 @@ export interface ZReport {
   cancelTotal: string
   cashCountDifference: number
   cashShiftVariance: number
+  cashier?: string
+  discountTotal?: string
+  compTotal?: string
+  lossTotal?: string
 }
 
 export const Z_REPORTS: ZReport[] = [

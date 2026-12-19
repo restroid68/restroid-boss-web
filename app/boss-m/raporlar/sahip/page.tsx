@@ -231,9 +231,10 @@ export default function BossMSahipRaporPage() {
                 Detay Bölümler
               </p>
               <div className="flex flex-col gap-2">
-                <SectionCard icon={ShoppingBag} title="Satış Analizi"   detail="Kanal ve kategori bazlı satış dağılımı" comingSoon />
-                <SectionCard icon={Package}     title="Stok Özeti"      detail="Fire, devir ve kritik ürün raporu"     comingSoon />
-                <SectionCard icon={Users}       title="Personel Özeti"  detail="Ciro katkısı ve iptal karşılaştırması" comingSoon />
+                <SectionCard icon={ShoppingBag} title="Satış özeti" detail="Kanal dağılımı, adisyon ortalaması, indirim ve ikram" href="/boss-m/raporlar/goruntule?alan=orders&rapor=summary" />
+                <SectionCard icon={BarChart2} title="Gelir / Gider" detail="Gelir ve gider kalemleri, dönem kârı" href="/boss-m/raporlar/goruntule?alan=accounting&rapor=income_expense" />
+                <SectionCard icon={Package} title="Ürün raporu" detail="Kategori bazında ürün satışları" href="/boss-m/raporlar/goruntule?alan=orders&rapor=product" />
+                <SectionCard icon={Users} title="Personel raporu" detail="Satış, ikram ve indirim karşılaştırması" href="/boss-m/raporlar/goruntule?alan=orders&rapor=personnel" />
                 <SectionCard icon={Scale} title="Nakit vardiya" detail="Kasa açığı, fazlası, teslim listesi" href="/boss-m/raporlar/vardiya" />
                 <SectionCard icon={Clock} title="Puantaj" detail="İşe giriş-çıkış saati (PIN)" href="/boss-m/personel/puantaj" />
               </div>

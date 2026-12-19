@@ -180,7 +180,8 @@ export default function BossMCarilerPage() {
   const { data, loading } = useBossLoad(
     loadCarilerPage,
     {
-      list: CARILER,
+      // Hata / yükleme sırasında örnek cari gösterilmez.
+      list: [],
       source: 'mock',
     },
     { cacheKey: 'page:cariler:v2', ttlMs: 30_000 },
