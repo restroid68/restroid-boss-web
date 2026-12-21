@@ -64,6 +64,10 @@ function readAccountFromUrl(): string {
 export default function BossMHareketPage() {
   const router = useRouter()
   const { keyboardOpen, keyboardInset } = useBossKeyboard()
+  // Klavye yalnız tutar yazılırken öbür bölümleri gizler; kategori aramasında ve notta gizlemek
+  // odaklanan alanı ekrandan kaldırıyordu (yazılamıyordu).
+  const [amountFocused, setAmountFocused] = useState(false)
+  const amountKeyboard = keyboardOpen && amountFocused
 
   const { data, loading, setData, reload } = useBossLoad(loadAccountsPage, {
     accounts: [],
@@ -200,7 +204,7 @@ export default function BossMHareketPage() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-none pb-4 pt-1">
         {/* İşlem türü — klavye açıkken gizli */}
-        {!keyboardOpen && (
+        {!amountKeyboard && (
           <section className="px-4">
             <div className="grid grid-cols-4 gap-2 rounded-2xl bg-card p-2">
               {HAREKET_TYPES.map((t) => {
@@ -231,7 +235,11 @@ export default function BossMHareketPage() {
           </section>
         )}
 
-        <section className={cn('px-4', keyboardOpen && 'sticky top-0 z-10 bg-background/95 py-2 backdrop-blur-sm')}>
+        <section
+          className={cn('px-4', amountKeyboard && 'sticky top-0 z-10 bg-background/95 py-2 backdrop-blur-sm')}
+          onFocus={() => setAmountFocused(true)}
+          onBlur={() => setAmountFocused(false)}
+        >
           <label htmlFor="hareket-tutar" className="boss-eyebrow mb-1.5 block px-1">
             Tutar
           </label>
@@ -244,7 +252,7 @@ export default function BossMHareketPage() {
         </section>
 
         {/* Hesap — klavye açıkken gizli */}
-        {!keyboardOpen && (
+        {!amountKeyboard && (
           <section>
             <SectionTitle
               action={
@@ -291,7 +299,7 @@ export default function BossMHareketPage() {
           </section>
         )}
 
-        {isTransfer && !keyboardOpen && !loading && (
+        {isTransfer && !amountKeyboard && !loading && (
           <section>
             <SectionTitle>Hangi hesaba</SectionTitle>
             {accounts.length < 2 ? (
@@ -304,7 +312,7 @@ export default function BossMHareketPage() {
           </section>
         )}
 
-        {isExpense && !keyboardOpen && (
+        {isExpense && !amountKeyboard && (
           <section className="flex flex-col gap-3 px-4">
             <BossMSearchCreate
               label="Gider kategorisi"
@@ -373,7 +381,7 @@ export default function BossMHareketPage() {
           </section>
         )}
 
-        {!keyboardOpen && (
+        {!amountKeyboard && (
           <section className="px-4">
             <label htmlFor="hareket-not" className="boss-eyebrow mb-1.5 block px-1">
               Not
