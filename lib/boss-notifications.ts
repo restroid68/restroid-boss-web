@@ -70,6 +70,7 @@ function eventCategory(eventType: string): AlertFilter {
     case 'table_move':
     case 'table_split':
     case 'qr_device_block':
+    case 'qr_table_mute':
       return 'Masa'
     case 'payment':
     case 'payment_cancel':
