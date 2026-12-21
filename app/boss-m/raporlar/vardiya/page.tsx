@@ -106,7 +106,7 @@ export default function BossMNakitVardiyaPage() {
                   icon={Wallet}
                   iconTone={tone === 'neutral' ? 'primary' : tone}
                   title={row.personnelName}
-                  subtitle={`${row.mode === 'wallet' ? 'Garson cüzdanı' : 'Ortak kasa'} · ${fmtDt(row.startedAt)}${
+                  subtitle={`${row.mode === 'wallet' ? 'Garson cüzdanı' : 'Havuz kasa'} · ${fmtDt(row.startedAt)}${
                     row.closedAt ? ` – ${fmtDt(row.closedAt)}` : ' · açık'
                   }`}
                   value={money(row.varianceAmount)}

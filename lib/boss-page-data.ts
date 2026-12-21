@@ -1722,7 +1722,8 @@ export async function loadSahipPage(): Promise<SahipPageData> {
         BOSS_TTL.accounting,
         () =>
           bossFetch<Record<string, unknown>>('/api/finance/owner-overview', {
-            query: { month: ym },
+            // Panel Dönem Özeti ile aynı çağrı: payments=1 kapanan satışların tamamını tarar (yoksa ciro eksik kalabilir).
+            query: { month: ym, payments: '1' },
             timeoutMs: 30_000,
           }),
         { isCacheable: (r) => Boolean(r.ok && r.data) },
@@ -1755,17 +1756,19 @@ function buildSahipMonth(
   const sales = asMap(d.sales) ?? {}
   const summary = asMap(sales.summary) ?? {}
   const insight = asMap(d.periodInsight) ?? {}
-  const ciro = num(summary.netSales ?? summary.closedNetSales)
+  // Panel `ownerPeriodRevenue`: kapanan adisyonların net satışı (açık adisyon ciroya girmez).
+  const ciro = num(summary.closedNetSales ?? summary.netSales)
   const maliyet = num(insight.approxStockIssueCost)
-  let personel = 0
-  for (const raw of asList(d.payrollByType)) {
-    personel += Math.abs(num(asMap(raw)?.amount))
-  }
+  // Panel `ownerPersonnelCost` kuralı: tahakkuk varsa o, yoksa ödenen maaş; prim eklenir, avans sayılmaz.
+  const bordro = (type: string) =>
+    asList(d.payrollByType).reduce<number>((t, raw) => (str(asMap(raw)?.type) === type ? t + Math.abs(num(asMap(raw)?.amount)) : t), 0)
+  const tahakkuk = bordro('SALARY_ACCRUAL')
+  const personel = (tahakkuk > 0 ? tahakkuk : bordro('SALARY_PAYMENT')) + bordro('BONUS_PAYMENT')
   const karRaw = insight.simplifiedNetAfterLoad
   const kar =
     karRaw != null && Number.isFinite(Number(karRaw))
       ? Number(karRaw)
-      : ciro - Math.abs(num(summary.expenses)) - Math.abs(num(summary.waste)) - personel
+      : ciro - maliyet - Math.abs(num(summary.expenses))
   const foodPct = insight.foodCostProxyPct
   const ratio =
     foodPct != null && Number.isFinite(Number(foodPct))
@@ -1796,24 +1799,27 @@ function buildSahipMonth(
   return { row: current, ciroValue: ciro }
 }
 
-/** Z saati: ISO (UTC) gelirse İstanbul'a çevrilir; yerel "YYYY-MM-DD HH:mm" ise aynen. */
+/**
+ * Z `report_at`: köprü SQLite'tan UTC yazar ("YYYY-MM-DD HH:mm:ss", bölgesiz) ya da ISO gönderir.
+ * Bölgesiz değer UTC sayılır (panel `zReportAtToIso` ile aynı kural); gösterim İstanbul saatidir.
+ */
+function zInstant(raw: string): Date | null {
+  const t = raw.trim()
+  if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(t)) return null
+  const iso = t.replace(' ', 'T')
+  const d = new Date(/[zZ]$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
 function zClock(raw: string): string {
-  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) {
-    const d = new Date(raw)
-    if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })
-    }
-  }
-  return raw.slice(11, 16) || '--:--'
+  const d = zInstant(raw)
+  if (d) return d.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' })
+  return '--:--'
 }
 
 function zDay(raw: string): string {
-  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) {
-    const d = new Date(raw)
-    if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', year: 'numeric' })
-    }
-  }
+  const d = zInstant(raw)
+  if (d) return d.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', year: 'numeric' })
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw)
   if (!m) return fmtDateShort(raw)
   return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)).toLocaleDateString('tr-TR', {

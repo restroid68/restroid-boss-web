@@ -127,7 +127,7 @@ export default function BossMSahipRaporPage() {
           <div className="grid grid-cols-2 gap-2.5 px-4">
             <Stat label="Maliyet" value={data.maliyet} sub={/\d/.test(data.maliyetRatio) ? `Cironun %${data.maliyetRatio.replace('%', '').replace('.', ',')} kadarı` : undefined} />
             <Stat label="Tahmini kâr" value={data.karProxy} tone="good" />
-            <Stat label="Personel gideri" value={data.personelGider} sub="Brüt maaş tahmini" />
+            <Stat label="Personel gideri" value={data.personelGider} sub="Maaş ve prim" />
             <Stat label="Kapanan vardiya" value={String(data.closedShifts)} sub="Nakit teslimi" />
             <Stat
               label="Kasa açığı"
