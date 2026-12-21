@@ -69,6 +69,7 @@ function eventCategory(eventType: string): AlertFilter {
     case 'table_merge':
     case 'table_move':
     case 'table_split':
+    case 'qr_device_block':
       return 'Masa'
     case 'payment':
     case 'payment_cancel':
