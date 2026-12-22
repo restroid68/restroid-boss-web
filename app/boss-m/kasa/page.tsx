@@ -6,9 +6,10 @@ import {
   ArrowLeftRight,
   ArrowUpCircle,
   Building2,
-  Check,
   CreditCard,
   Inbox,
+  List as ListIcon,
+  MinusCircle,
   Plus,
   Receipt,
   Scale,
@@ -21,10 +22,13 @@ import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMSkeletonCard, BossMSkeletonList } from '@/components/boss/BossMSkeleton'
 import { BossMSearchCreate } from '@/components/boss/BossMSearchCreate'
 import { ListGroup, ListRow, SectionTitle, TONE_SOFT, UpdatedAt, type BossTone } from '@/components/boss/ui'
-import type { Account, LedgerEntry } from '@/lib/boss-mock'
-import { loadKasaDashboard, loadKasaLedger } from '@/lib/boss-p0-data'
+import type { Account } from '@/lib/boss-mock'
+import { loadKasaDashboard } from '@/lib/boss-p0-data'
+import { DEFAULT_HAREKET_FILTERS, fetchHareketler, hareketTitle, type HareketItem } from '@/lib/boss-hareketler'
+import { onNativeSession, readNativeSession } from '@/lib/boss-bridge'
+import { formatBossDateTime } from '@/lib/boss-wall-clock'
 import { createFinanceAccount } from '@/lib/boss-page-data'
-import { formatMoneyTR, parseDisplayMoneyTR, withCurrencyTR } from '@/lib/boss-money'
+import { formatMoneyTR, liraTR, parseDisplayMoneyTR, withCurrencyTR } from '@/lib/boss-money'
 import { bossHaptic } from '@/lib/boss-haptic'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { cn } from '@/lib/utils'
@@ -48,19 +52,48 @@ const ACTIONS: Array<{ key: string; label: string; icon: LucideIcon; tone: BossT
   { key: 'transfer', label: 'Transfer', icon: ArrowLeftRight, tone: 'info' },
 ]
 
-const EMPTY_LEDGER: LedgerEntry[] = []
-
 function KasaAccountMovements({ accountId }: { accountId: string }) {
-  const { data: ledger, loading: ledgerLoading } = useBossLoad(
-    () => loadKasaLedger(accountId),
-    EMPTY_LEDGER,
-    { cacheKey: `page:kasa-ledger:${accountId}:v2`, ttlMs: 20_000 },
-  )
+  const [state, setState] = useState<{ loading: boolean; error: string | null; items: HareketItem[]; total: number }>({
+    loading: true,
+    error: null,
+    items: [],
+    total: 0,
+  })
 
-  if (ledgerLoading) {
+  useEffect(() => {
+    let alive = true
+    const run = async () => {
+      if (!readNativeSession()?.token) return
+      setState((s) => ({ ...s, loading: true, error: null }))
+      const res = await fetchHareketler({ ...DEFAULT_HAREKET_FILTERS, accountId }, 1, 8)
+      if (!alive) return
+      if (!res.ok) setState({ loading: false, error: res.error, items: [], total: 0 })
+      else setState({ loading: false, error: null, items: res.data.items, total: res.data.total })
+    }
+    void run()
+    const off = onNativeSession(() => void run())
+    return () => {
+      alive = false
+      off()
+    }
+  }, [accountId])
+
+  const allHref = `/boss-m/kasa/hareketler${accountId ? `?accountId=${encodeURIComponent(accountId)}` : ''}`
+
+  if (state.loading) {
     return <BossMSkeletonList rows={4} />
   }
-  if (ledger.length === 0) {
+  if (state.error) {
+    return (
+      <div className="mx-4 rounded-2xl bg-danger/10 px-4 py-4 text-[0.86rem] text-danger" role="alert">
+        Hareketler yüklenemedi: {state.error}{' '}
+        <Link href={allHref} className="font-semibold underline">
+          Hareketler sayfasını aç
+        </Link>
+      </div>
+    )
+  }
+  if (state.items.length === 0) {
     return (
       <div className="mx-4 rounded-2xl bg-card px-4 py-6 text-center text-[0.86rem] text-muted-foreground">
         Bu hesapta henüz hareket yok.
@@ -70,17 +103,26 @@ function KasaAccountMovements({ accountId }: { accountId: string }) {
 
   return (
     <ListGroup className="mx-4">
-      {ledger.map((entry) => (
+      {state.items.map((h) => (
         <ListRow
-          key={entry.id}
-          icon={entry.sign === 'positive' ? ArrowDownCircle : ArrowUpCircle}
-          iconTone={entry.sign === 'positive' ? 'good' : 'bad'}
-          title={entry.description}
-          subtitle={[entry.datetime, entry.category].filter(Boolean).join(' · ')}
-          value={entry.amount}
-          valueTone={entry.sign === 'positive' ? 'good' : 'bad'}
+          key={h.id}
+          icon={h.direction === 'in' ? ArrowDownCircle : h.direction === 'out' ? ArrowUpCircle : MinusCircle}
+          iconTone={h.direction === 'in' ? 'good' : h.direction === 'out' ? 'bad' : 'neutral'}
+          title={hareketTitle(h)}
+          subtitle={[formatBossDateTime(h.occurredAt), h.description || h.posCount > 1 ? h.typeLabel : '', accountId ? '' : h.accountName].filter(Boolean).join(' · ')}
+          value={`${h.direction === 'in' ? '+' : h.direction === 'out' ? '−' : ''}${liraTR(h.amount, h.amount % 1 === 0 ? 0 : 2)}`}
+          valueTone={h.direction === 'in' ? 'good' : h.direction === 'out' ? 'bad' : 'neutral'}
+          href={allHref}
+          chevron={false}
         />
       ))}
+      <ListRow
+        icon={ListIcon}
+        iconTone="primary"
+        title="Tüm hareketleri gör"
+        subtitle={state.total > state.items.length ? `${state.total.toLocaleString('tr-TR')} hareket · ara, filtrele, düzenle` : 'Ara, filtrele, düzenle'}
+        href={allHref}
+      />
     </ListGroup>
   )
 }
@@ -244,24 +286,16 @@ export default function BossMCashPage() {
         </SectionTitle>
         <ListGroup className="mx-4">
           {accounts.map((acc) => {
-            const active = activeId === acc.id
             return (
               <ListRow
                 key={acc.id}
                 icon={accountIcons[acc.type] ?? Wallet}
-                iconTone={active ? 'primary' : 'neutral'}
+                iconTone="primary"
                 title={acc.name}
                 subtitle={ACCOUNT_KIND[acc.type]}
                 value={withCurrencyTR(acc.balance, acc.currency)}
-                valueSub={
-                  active ? (
-                    <span className="inline-flex items-center gap-0.5 font-semibold text-primary">
-                      <Check size={12} strokeWidth={3} /> Seçili
-                    </span>
-                  ) : undefined
-                }
-                chevron={false}
-                onClick={() => setSelectedId(acc.id)}
+                valueSub="Hareketler"
+                href={`/boss-m/kasa/hareketler?accountId=${encodeURIComponent(acc.id)}`}
               />
             )
           })}
@@ -270,14 +304,20 @@ export default function BossMCashPage() {
       </div>
 
       <div>
-        <SectionTitle>{account.name} hareketleri</SectionTitle>
-        {activeId ? (
-          <KasaAccountMovements key={activeId} accountId={activeId} />
-        ) : (
-          <div className="mx-4 rounded-2xl bg-card px-4 py-6 text-center text-[0.86rem] text-muted-foreground">
-            Bu hesapta henüz hareket yok.
-          </div>
-        )}
+        <SectionTitle
+          action={
+            <Link
+              href="/boss-m/kasa/hareketler"
+              prefetch
+              className="!min-h-0 text-[0.8rem] font-semibold text-primary"
+            >
+              Tümünü gör
+            </Link>
+          }
+        >
+          Son hareketler
+        </SectionTitle>
+        <KasaAccountMovements accountId="" />
       </div>
 
       <ListGroup className="mx-4">
