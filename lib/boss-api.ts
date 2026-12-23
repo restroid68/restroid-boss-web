@@ -12,6 +12,8 @@ export type BossApiResult<T = unknown> = {
   status: number
   data: T | null
   error?: string
+  /** Hata cevabının gövdesi (ör. lisans reddi: `{ reason, message }`); başarılıda yok. */
+  errorData?: unknown
 }
 
 function authHeaders(): HeadersInit {
@@ -119,7 +121,7 @@ export async function bossFetch<T = unknown>(
           : friendlyHttpError(res.status)
       // Boss uygulamasında token satılmaz: sunucunun «token yükleyin» çağrısı gösterilmez (App Store 3.1.3).
       const errMsg = rawErr.replace(/\s*Devam etmek için token yükleyin\.?/i, '').trim() || rawErr
-      return { ok: false, status: res.status, data: null, error: errMsg }
+      return { ok: false, status: res.status, data: null, error: errMsg, errorData: data }
     }
     return { ok: true, status: res.status, data: data as T }
   } catch (e) {

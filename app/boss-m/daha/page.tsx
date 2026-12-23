@@ -16,6 +16,7 @@ import {
   FileBarChart2,
   Flame,
   FolderTree,
+  Gift,
   LayoutGrid,
   LogOut,
   Palette,
@@ -115,6 +116,14 @@ const GROUPS: Group[] = [
     items: [
       { href: '/boss-m/siparisler/online', label: 'Online siparişler', hint: 'Yemek platformlarından gelenler', icon: ShoppingBag, tone: 'warn' },
       { href: '/boss-m/siparisler/qr', label: 'QR siparişler', hint: 'Masadan QR ile verilenler', icon: QrCode, tone: 'info' },
+      {
+        href: '/boss-m/sadakat',
+        label: 'Sadakat programı',
+        hint: 'Üyeler, puan / damga işlemleri, program ayarları',
+        icon: Gift,
+        tone: 'good',
+        keywords: 'puan damga üye müşteri bonus kampanya loyalty',
+      },
     ],
   },
   {
