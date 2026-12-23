@@ -27,6 +27,8 @@ export type BossNativeSession = {
   appVersion?: string
   /** Kabuk sürümü: 2 ve üzeri → çubukları SPA çizer. */
   shell?: number
+  /** Kabuk `openLink` iletisini destekler (arama / WhatsApp bağlantısı cihazda açılır). */
+  externalLinks?: boolean
 }
 
 export type BossSpeechNativeStatus = 'loading' | 'playing' | 'paused' | 'ended' | 'error'
@@ -43,6 +45,8 @@ export type BossToNativeMessage =
   | { type: 'openMenu' }
   | { type: 'logout' }
   | { type: 'openExternal'; url: string }
+  /** Misafiri arama (`tel:`) veya WhatsApp (`https://wa.me/…`) bağlantısı. */
+  | { type: 'openLink'; url: string }
   | { type: 'queryIap'; productIds: string[] }
   | { type: 'purchaseIap'; productId: string }
   | { type: 'navigate'; path: string }

@@ -9,6 +9,7 @@ import {
   Banknote,
   BookUser,
   Boxes,
+  CalendarCheck,
   CalendarClock,
   ChefHat,
   ClipboardList,
@@ -54,11 +55,32 @@ import {
   loadBossReportCatalog,
   type BossReportCatalog,
 } from '@/lib/boss-reports'
+import {
+  fetchReservationModuleStatus,
+  RESERVATION_STATUS_CACHE_KEY,
+  type ReservationModuleStatus,
+} from '@/lib/boss-rezervasyon'
 
 type Item = { href: string; label: string; hint: string; icon: LucideIcon; tone: BossTone; hideOnIos?: boolean; keywords?: string }
 type Group = { title: string; items: Item[] }
 
 const EMPTY_CATALOG: BossReportCatalog = { reports: [], unavailable: [] }
+const RESERVATION_OFF: ReservationModuleStatus = { active: false, pendingCount: 0 }
+
+/** Rezervasyon yalnız modül bu işletmede açıksa menüde görünür; bekleyen talep varsa satırda yazar. */
+function reservationItem(status: ReservationModuleStatus): Item {
+  return {
+    href: '/boss-m/rezervasyon',
+    label: 'Rezervasyonlar',
+    hint:
+      status.pendingCount > 0
+        ? `${status.pendingCount} talep onayınızı bekliyor`
+        : 'Günün rezervasyonları, onay ve masa işlemleri',
+    icon: CalendarCheck,
+    tone: status.pendingCount > 0 ? 'warn' : 'primary',
+    keywords: 'rezervasyon masa ayırma misafir onay kapora randevu',
+  }
+}
 
 /** Menüde doğrudan duran raporlar; kalanı "Tüm raporlar"da ve aramada. */
 const MENU_REPORTS: Array<{ id: string; icon: LucideIcon; tone: BossTone }> = [
@@ -183,6 +205,11 @@ export default function BossDahaPage() {
     ttlMs: 600_000,
   })
 
+  const { data: reservation } = useBossLoad(fetchReservationModuleStatus, RESERVATION_OFF, {
+    cacheKey: RESERVATION_STATUS_CACHE_KEY,
+    ttlMs: 60_000,
+  })
+
   useEffect(() => {
     setSession(readNativeSession())
     return onNativeSession(setSession)
@@ -190,13 +217,16 @@ export default function BossDahaPage() {
 
   const groups = useMemo(() => {
     const needle = foldSearch(q.trim())
-    return [reportGroup(catalog, Boolean(needle)), ...GROUPS].map((g) => ({
+    const menu = GROUPS.map((g) =>
+      g.title === 'Satış' && reservation.active ? { ...g, items: [reservationItem(reservation), ...g.items] } : g,
+    )
+    return [reportGroup(catalog, Boolean(needle)), ...menu].map((g) => ({
       ...g,
       items: g.items.filter(
         (i) => !(ios && i.hideOnIos) && (!needle || foldSearch(`${i.label} ${i.hint} ${g.title} ${i.keywords ?? ''}`).includes(needle)),
       ),
     })).filter((g) => g.items.length > 0)
-  }, [q, ios, catalog])
+  }, [q, ios, catalog, reservation])
 
   const fullName = session?.fullName?.trim() || ''
   const restaurant = session?.restaurantName?.trim() || 'Restroid Boss'

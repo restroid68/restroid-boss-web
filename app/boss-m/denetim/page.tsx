@@ -1,9 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   Ban,
   Banknote,
+  CalendarCheck,
   CheckCheck,
   CreditCard,
   FileText,
@@ -50,6 +52,7 @@ const CATEGORY_ICON: Partial<Record<AlertFilter, LucideIcon>> = {
   Müşteri: User,
   Tedarikçi: Truck,
   Personel: Users,
+  Rezervasyon: CalendarCheck,
   Silme: Trash2,
 }
 
@@ -67,6 +70,7 @@ export default function BossMDenetimPage() {
   const { day, isToday, chipLabel } = useBossSelectedDay()
   const [activeFilter, setActiveFilter] = useState<AlertFilter>('Tümü')
   const [openId, setOpenId] = useState<string | null>(null)
+  const router = useRouter()
   const load = useCallback(() => loadDenetimDashboard(day), [day])
   const { data, setData, loading, reloadSoft, updatedAt, refreshing } = useBossLoad(
     load,
@@ -253,7 +257,8 @@ export default function BossMDenetimPage() {
                   value={amount || undefined}
                   valueTone={toneOfAlert(alert)}
                   onClick={() => {
-                    setOpenId(alert.id)
+                    if (alert.href) router.push(alert.href)
+                    else setOpenId(alert.id)
                     void markOneRead(alert.id)
                   }}
                 />

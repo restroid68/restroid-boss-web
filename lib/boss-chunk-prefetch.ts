@@ -10,6 +10,7 @@ const STACK_PREFETCH = [
   '/boss-m/stok',
   '/boss-m/personel',
   '/boss-m/cariler',
+  '/boss-m/rezervasyon',
 ] as const
 
 /** Açılıştan sonra, cihaz boşken sekme ve sık kullanılan ekranların kodunu önceden indir. */

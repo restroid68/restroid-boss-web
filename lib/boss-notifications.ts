@@ -33,6 +33,7 @@ export const DENETIM_FILTERS: AlertFilter[] = [
   'Müşteri',
   'Tedarikçi',
   'Personel',
+  'Rezervasyon',
 ]
 
 export function formatBossEventTime(iso: unknown): string {
@@ -89,6 +90,8 @@ function eventCategory(eventType: string): AlertFilter {
       return 'Tedarikçi'
     case 'personnel':
       return 'Personel'
+    case 'reservation':
+      return 'Rezervasyon'
     default:
       return 'Tümü'
   }
@@ -103,6 +106,8 @@ function eventSeverity(eventType: string, action?: string): AuditAlert['severity
   ) {
     return 'kritik'
   }
+  // Onay bekleyen rezervasyon talebi: kayıp değil, yapılacak iş.
+  if (eventType === 'reservation') return 'uyari'
   if (
     eventType === 'expense' ||
     eventType === 'cash_book' ||
@@ -232,6 +237,13 @@ export function displayBossNotificationSummary(raw: BossNotificationApiRow): str
   return applyBossActorToSummary(summary.replace(UID_RE, '').replace(/\s{2,}/g, ' ').trim(), actor)
 }
 
+/** Rezervasyon talebi bildirimi doğrudan rezervasyonun inceleme ekranına götürür. */
+function notificationHref(eventType: string, raw: BossNotificationApiRow): string | undefined {
+  if (eventType !== 'reservation') return undefined
+  const id = String(raw.detailJson?.reservationId ?? '').trim()
+  return id ? `/boss-m/rezervasyon/${encodeURIComponent(id)}` : '/boss-m/rezervasyon'
+}
+
 export function mapNotificationToAuditAlert(
   raw: BossNotificationApiRow,
   index: number,
@@ -254,6 +266,7 @@ export function mapNotificationToAuditAlert(
     time: formatBossEventTime(raw.createdAt),
     unread: !raw.readAt,
     summary,
+    href: notificationHref(eventType, raw),
   }
 }
 

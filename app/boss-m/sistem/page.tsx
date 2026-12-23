@@ -1,10 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { BadgeCheck, Bell, BookUser, Palette, Receipt, Truck, Users, Wallet } from 'lucide-react'
+import { BadgeCheck, Bell, BookUser, CalendarCheck, Palette, Receipt, Truck, Users, Wallet } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMSwitch } from '@/components/boss/BossMSwitch'
 import { ListGroup, ListRow, SectionTitle } from '@/components/boss/ui'
+import { useBossLoad } from '@/hooks/use-boss-load'
 import { useNativeIos } from '@/hooks/use-native-ios'
 import { bossFetch } from '@/lib/boss-api'
 import {
@@ -12,6 +13,7 @@ import {
   requestBossNotificationsEnabled,
   setBossNotificationsEnabled,
 } from '@/lib/boss-bridge'
+import { fetchReservationModuleStatus, RESERVATION_STATUS_CACHE_KEY } from '@/lib/boss-rezervasyon'
 
 const LEDGER_ROWS = [
   ['expense', 'Gider', 'Yeni gider kaydı girildiğinde', Receipt],
@@ -19,7 +21,10 @@ const LEDGER_ROWS = [
   ['customer', 'Müşteri', 'Müşteri hesabı hareketleri', BookUser],
   ['supplier', 'Tedarikçi', 'Tedarikçi ödemeleri ve alımlar', Truck],
   ['personnel', 'Personel', 'Avans, maaş ve personel işlemleri', Users],
+  ['reservation', 'Rezervasyon talebi', 'Onayınızı bekleyen yeni rezervasyon geldiğinde', CalendarCheck],
 ] as const
+
+const RESERVATION_OFF = { active: false, pendingCount: 0 }
 
 export default function BossMSistemPage() {
   const ios = useNativeIos()
@@ -30,6 +35,7 @@ export default function BossMSistemPage() {
     customer: boolean
     supplier: boolean
     personnel: boolean
+    reservation: boolean
   }
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(false)
@@ -40,6 +46,12 @@ export default function BossMSistemPage() {
     customer: true,
     supplier: true,
     personnel: true,
+    reservation: true,
+  })
+  // Rezervasyon satırı yalnız modül bu işletmede açıksa görünür.
+  const { data: reservation } = useBossLoad(fetchReservationModuleStatus, RESERVATION_OFF, {
+    cacheKey: RESERVATION_STATUS_CACHE_KEY,
+    ttlMs: 60_000,
   })
   const [prefsMode, setPrefsMode] = useState<'off' | 'silent' | 'open'>('open')
   const [allCategories, setAllCategories] = useState<Record<string, boolean>>({})
@@ -64,6 +76,7 @@ export default function BossMSistemPage() {
         customer: c.customer !== false,
         supplier: c.supplier !== false,
         personnel: c.personnel !== false,
+        reservation: c.reservation !== false,
       })
     }
   }, [])
@@ -148,7 +161,7 @@ export default function BossMSistemPage() {
         <section>
           <SectionTitle>Hangi işlemlerde haber verilsin</SectionTitle>
           <ListGroup className="mx-4">
-            {LEDGER_ROWS.map(([key, label, hint, icon]) => (
+            {LEDGER_ROWS.filter(([key]) => key !== 'reservation' || reservation.active).map(([key, label, hint, icon]) => (
               <ListRow
                 key={key}
                 icon={icon}

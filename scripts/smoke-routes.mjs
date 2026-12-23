@@ -26,6 +26,7 @@ const routes = [
   '/boss-m/personel/puantaj',
   '/boss-m/siparisler/online',
   '/boss-m/siparisler/qr',
+  '/boss-m/rezervasyon',
   '/boss-m/sistem',
   '/boss-m/sistem/kanallar',
   '/boss-m/sistem/odeme',

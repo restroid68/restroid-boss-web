@@ -152,6 +152,7 @@ export type AlertFilter =
   | 'Müşteri'
   | 'Tedarikçi'
   | 'Personel'
+  | 'Rezervasyon'
   | 'Silme'
   | 'Ödemesiz'
 
@@ -166,6 +167,8 @@ export interface AuditAlert {
   category: AlertFilter
   unread?: boolean
   summary?: string
+  /** Dokununca açılacak ekran (ör. rezervasyon talebi → rezervasyon detayı). */
+  href?: string
 }
 
 export const AUDIT_ALERTS: AuditAlert[] = [
