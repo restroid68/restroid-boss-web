@@ -15,6 +15,7 @@ import {
   CreditCard,
   FileBarChart2,
   Flame,
+  FolderTree,
   LayoutGrid,
   LogOut,
   Palette,
@@ -120,6 +121,7 @@ const GROUPS: Group[] = [
     title: 'Menü ve stok',
     items: [
       { href: '/boss-m/menu', label: 'Menü yönetimi', hint: 'Ürün ekle, fiyat ve içerik değiştir', icon: UtensilsCrossed, tone: 'primary' },
+      { href: '/boss-m/sistem/kategoriler', label: 'Kategoriler', hint: 'Kategori ekle, sırala, aç/kapa', icon: FolderTree, tone: 'info' },
       { href: '/boss-m/urunler', label: 'Ürün satış durumu', hint: 'Tükenen ürünü satışa kapat / aç', icon: PackageSearch, tone: 'info' },
       { href: '/boss-m/stok', label: 'Stok', hint: 'Depo durumu ve stok değeri', icon: Boxes, tone: 'good' },
       { href: '/boss-m/stok/kritik', label: 'Kritik stok', hint: 'Azalan ve biten malzemeler', icon: TriangleAlert, tone: 'warn' },
@@ -140,9 +142,9 @@ const GROUPS: Group[] = [
     items: [
       { href: '/boss-m/sistem/uzaktan', label: 'Uzaktan kontrol', hint: 'İşletme sunucusu ve cihaz durumu', icon: SlidersHorizontal, tone: 'primary' },
       { href: '/boss-m/sistem/kanallar', label: 'Servis kanalları', hint: 'Masa, paket, gel al, online', icon: Waypoints, tone: 'good' },
-      { href: '/boss-m/sistem/odeme', label: 'Ödeme türleri', hint: 'Nakit, kart, yemek kartları', icon: CreditCard, tone: 'info' },
-      { href: '/boss-m/sistem/salon', label: 'Salon ve masalar', hint: 'Salonlar ve masa sayıları', icon: LayoutGrid, tone: 'warn' },
-      { href: '/boss-m/sistem/uretim', label: 'Üretim yerleri', hint: 'Mutfak, bar ve yazıcı eşleşmeleri', icon: ChefHat, tone: 'bad' },
+      { href: '/boss-m/sistem/odeme', label: 'Ödeme türleri', hint: 'Ödeme yöntemlerini aç veya kapat', icon: CreditCard, tone: 'info' },
+      { href: '/boss-m/sistem/salon', label: 'Salon ve masalar', hint: 'Salon ve masa ekle, düzenle, taşı', icon: LayoutGrid, tone: 'warn' },
+      { href: '/boss-m/sistem/uretim', label: 'Üretim yerleri', hint: 'Mutfak, bar ekle; yazıcı eşleştir', icon: ChefHat, tone: 'bad' },
     ],
   },
   {

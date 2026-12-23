@@ -22,8 +22,60 @@ const OUTFLOW_TYPES = new Set([
 /** Kasaya dokunmayan cari tahakkuk türleri. */
 const NON_CASH_TYPES = new Set(['SUPPLIER_INVOICE', 'SUPPLIER_RETURN', 'SALARY_ACCRUAL'])
 
-/** Boss'ta elle düzenlenip silinebilen türler; diğerleri başka kayıttan oluşur (sunucu yine de son sözü söyler). */
-const EDITABLE_TYPES = new Set(['CASH_IN', 'CASH_OUT', 'EXPENSE', 'TRANSFER_IN', 'TRANSFER_OUT'])
+/**
+ * Başka kayıttan oluşan hareketler (panel `resolveAccountingMovementSource` ile aynı önekler):
+ * tutarı değiştirilemez, tek başına silinemez. Sunucu yine de son sözü söyler.
+ */
+const SOURCED_GROUP_PREFIXES = [
+  'crm-purchase-acct-',
+  'stock-in-acct-',
+  'pos-sale-',
+  'pos-open-acct-',
+  'pos-odenmez-',
+  'pos:commission:',
+  'cheque-',
+  'salary-accrual-batch:',
+]
+
+function sourceOf(type: string, groupKey: string): { editable: boolean; deletable: boolean } {
+  if (groupKey.startsWith('cari-virman-')) return { editable: true, deletable: true }
+  if (SOURCED_GROUP_PREFIXES.some((p) => groupKey.startsWith(p))) return { editable: false, deletable: false }
+  // Hesaplar arası transfer: düzenleme yok, silince iki taraf birlikte silinir.
+  if ((type === 'TRANSFER_IN' || type === 'TRANSFER_OUT') && groupKey) return { editable: false, deletable: true }
+  return { editable: true, deletable: true }
+}
+
+/** Cari defter tutarı (panel `accountingTxCariLedgerAmount`): müşteride artı = borcu artar, tedarikçide eksi = borcumuz artar. */
+function cariLedgerAmount(row: Record<string, unknown>, type: string, raw: number, accountId: string, pending: boolean): number {
+  const a = Math.abs(raw)
+  if (type === 'EXPENSE') {
+    if (row.expenseSupplierLedger !== true) return 0
+    if (!String(row.supplierId ?? '').trim() && !row.supplier) return 0
+    return pending ? -a : 0
+  }
+  switch (type) {
+    case 'CUSTOMER_PAYMENT':
+    case 'SUPPLIER_PAYMENT':
+    case 'SUPPLIER_RETURN':
+    case 'CARI_VIRMAN_TARGET':
+      return a
+    case 'CUSTOMER_COLLECTION':
+    case 'SUPPLIER_INVOICE':
+    case 'SUPPLIER_COLLECTION':
+    case 'CARI_VIRMAN_SOURCE':
+      return -a
+    default:
+      void accountId
+      return 0
+  }
+}
+
+export type CariParty = 'customer' | 'supplier'
+
+/** Satır cari borcunu artırıyor mu (kırmızı) — panel `cariLedgerSignedAmountIncreasesDebt`. */
+export function cariIncreasesDebt(party: CariParty, signed: number): boolean {
+  return party === 'customer' ? signed > 0 : signed < 0
+}
 
 const TYPE_LABEL: Record<string, string> = {
   POS_SALE: 'POS satış',
@@ -43,6 +95,8 @@ const TYPE_LABEL: Record<string, string> = {
   ADVANCE_PAYMENT: 'Avans',
   SUPPLIER_INVOICE: 'Tedarikçi faturası',
   SUPPLIER_RETURN: 'Tedarikçi iadesi',
+  CARI_VIRMAN_SOURCE: 'Cari virman',
+  CARI_VIRMAN_TARGET: 'Cari virman',
 }
 
 export function hareketTypeLabel(type: string): string {
@@ -79,11 +133,21 @@ export type HareketItem = {
   runningBalance: number | null
   posCount: number
   posMembers: Array<{ id: string; amount: number; occurredAt: string; label: string }>
+  groupKey: string
+  /** Tutar / tarih / açıklama düzenlenebilir. */
   editable: boolean
+  /** Silinebilir (transferde iki taraf birlikte). */
+  deletable: boolean
+  /** Cari ekstre tutarı (bkz. cariLedgerAmount). */
+  cariSigned: number
 }
 
 export type HareketTypeFilter =
   | ''
+  | 'CUSTOMER_PAYMENT'
+  | 'SUPPLIER_INVOICE'
+  | 'SUPPLIER_RETURN'
+  | 'SUPPLIER_COLLECTION'
   | 'inflow'
   | 'outflow'
   | 'transfer'
@@ -99,6 +163,9 @@ export type HareketSortBy = 'occurredAt' | 'amount' | 'type' | 'description'
 
 export type HareketFilters = {
   accountId: string
+  /** Cari ekstre modu: biri dolu ise liste o carinin defteridir. */
+  customerId: string
+  supplierId: string
   q: string
   kind: HareketTypeFilter
   from: string
@@ -114,6 +181,8 @@ export type HareketFilters = {
 
 export const DEFAULT_HAREKET_FILTERS: HareketFilters = {
   accountId: '',
+  customerId: '',
+  supplierId: '',
   q: '',
   kind: '',
   from: '',
@@ -193,7 +262,9 @@ export function mapHareket(raw: unknown, i: number): HareketItem {
   const collapse = asMap(row.posSaleCollapse)
   const members = Array.isArray(collapse?.members) ? (collapse!.members as unknown[]) : []
   const counterpart = asMap(row.transferCounterpart)
-  const typeLabel = hareketTypeLabel(type)
+  const groupKey = s(row.groupKey)
+  const typeLabel = groupKey.startsWith('pos-open-acct-') ? 'Açık hesap satış' : hareketTypeLabel(type)
+  const src = sourceOf(type, groupKey)
   return {
     id: s(row.id) || `row-${i}`,
     type,
@@ -227,7 +298,10 @@ export function mapHareket(raw: unknown, i: number): HareketItem {
         label: s(mm.paymentLabel ?? mm.description),
       }
     }),
-    editable: EDITABLE_TYPES.has(type),
+    groupKey,
+    editable: src.editable,
+    deletable: src.deletable,
+    cariSigned: cariLedgerAmount(row, type, rawAmount, accountId, pending),
   }
 }
 
@@ -247,7 +321,9 @@ export function filtersToQuery(f: HareketFilters, page: number, pageSize: number
     sortBy: f.sortBy,
     sortDir: f.sortDir,
   }
-  if (f.accountId) {
+  if (f.customerId) q.customerId = f.customerId
+  else if (f.supplierId) q.supplierId = f.supplierId
+  else if (f.accountId) {
     q.accountId = f.accountId
     q.includeRunningBalance = '1'
   }
@@ -262,7 +338,7 @@ export function filtersToQuery(f: HareketFilters, page: number, pageSize: number
   if (f.amountMin.trim()) q.amountMin = f.amountMin.trim()
   if (f.amountMax.trim()) q.amountMax = f.amountMax.trim()
   if (f.expenseCategoryId) q.expenseCategoryId = f.expenseCategoryId
-  if (f.collapsePos) q.collapsePosSales = '1'
+  if (f.collapsePos && !f.customerId && !f.supplierId) q.collapsePosSales = '1'
   return q
 }
 
@@ -315,13 +391,51 @@ export async function updateHareket(
     method: 'PATCH',
     body: JSON.stringify(patch),
   })
-  if (res.ok) invalidateAccountingCaches()
+  if (res.ok) {
+    invalidateAccountingCaches()
+    invalidateBossCache('page:cariler')
+  }
   return { ok: res.ok, error: res.ok ? undefined : res.error || 'Hareket güncellenemedi.' }
+}
+
+/** Cari tahsilat (müşteri) / ödeme (tedarikçi) — kasa veya banka hesabından. */
+export async function postCariMovement(input: {
+  party: CariParty
+  partyId: string
+  partyName?: string
+  accountId: string
+  amount: number
+  description?: string
+  occurredAt?: string
+}): Promise<{ ok: boolean; error?: string }> {
+  const body: Record<string, unknown> = {
+    action: input.party === 'customer' ? 'CUSTOMER_COLLECTION' : 'SUPPLIER_PAYMENT',
+    accountId: input.accountId,
+    amount: input.amount,
+    description: input.description?.trim() || undefined,
+    occurredAt: input.occurredAt || undefined,
+  }
+  if (input.party === 'customer') {
+    body.customerId = input.partyId
+    if (input.partyName) body.customerName = input.partyName
+  } else {
+    body.supplierId = input.partyId
+    if (input.partyName) body.supplierName = input.partyName
+  }
+  const res = await bossFetch('/api/accounting/transactions', { method: 'POST', body: JSON.stringify(body) })
+  if (res.ok) {
+    invalidateAccountingCaches()
+    invalidateBossCache('page:cariler')
+  }
+  return { ok: res.ok, error: res.ok ? undefined : res.error || 'Kaydedilemedi.' }
 }
 
 export async function deleteHareket(id: string): Promise<{ ok: boolean; error?: string }> {
   const res = await bossFetch(`/api/accounting/transactions/${encodeURIComponent(id)}`, { method: 'DELETE' })
-  if (res.ok) invalidateAccountingCaches()
+  if (res.ok) {
+    invalidateAccountingCaches()
+    invalidateBossCache('page:cariler')
+  }
   return { ok: res.ok, error: res.ok ? undefined : res.error || 'Hareket silinemedi.' }
 }
 

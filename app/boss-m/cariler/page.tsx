@@ -1,12 +1,12 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Building2, Search, User, X } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Building2, ReceiptText, Search, User, X } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMBottomSheet } from '@/components/boss/BossMBottomSheet'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMSkeletonList } from '@/components/boss/BossMSkeleton'
-import { Card, ListGroup, ListRow, SectionTitle, Segmented, UpdatedAt, type BossTone } from '@/components/boss/ui'
+import { Card, ListGroup, ListRow, Segmented, UpdatedAt, type BossTone } from '@/components/boss/ui'
 import type { Cari } from '@/lib/boss-mock'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { loadCarilerPage } from '@/lib/boss-page-data'
@@ -33,6 +33,11 @@ const TONE_CLASS: Record<'neutral' | 'good' | 'bad', string> = {
   bad: 'text-danger',
 }
 
+function ekstreHref(cari: Cari): string {
+  const key = cari.type === 'musteri' ? 'customerId' : 'supplierId'
+  return `/boss-m/cariler/hareketler?${key}=${encodeURIComponent(cari.id)}&ad=${encodeURIComponent(cari.name)}`
+}
+
 function CariDetail({ cari }: { cari: Cari }) {
   const hasBook = cari.hasCurrentAccount !== false
   const zero = Math.abs(cari.balance) < 0.009
@@ -55,25 +60,27 @@ function CariDetail({ cari }: { cari: Cari }) {
         )}
       </Card>
 
-      {cari.ledger.length > 0 ? (
-        <div>
-          <SectionTitle className="!px-1">Son hareketler</SectionTitle>
-          <ListGroup>
-            {cari.ledger.map((row, i) => (
-              <ListRow
-                key={i}
-                icon={row.sign === '+' ? ArrowUpRight : ArrowDownLeft}
-                iconTone={row.sign === '+' ? 'good' : 'primary'}
-                title={row.desc}
-                subtitle={row.date}
-                value={`${row.sign === '+' ? '+' : '−'}${row.amount}`}
-                valueTone={row.sign === '+' ? 'good' : 'neutral'}
-              />
-            ))}
-          </ListGroup>
-        </div>
+      {hasBook ? (
+        <ListGroup>
+          <ListRow
+            icon={ReceiptText}
+            iconTone="primary"
+            title="Hesap ekstresi"
+            subtitle="Tüm hareketler, tarih ve tür filtresi, düzenle / sil"
+            href={ekstreHref(cari)}
+          />
+          <ListRow
+            icon={cari.type === 'musteri' ? ArrowDownLeft : ArrowUpRight}
+            iconTone={cari.type === 'musteri' ? 'good' : 'warn'}
+            title={cari.type === 'musteri' ? 'Tahsilat al' : 'Ödeme yap'}
+            subtitle={cari.type === 'musteri' ? 'Kasaya / bankaya giren tahsilatı kaydet' : 'Kasadan / bankadan yapılan ödemeyi kaydet'}
+            href={`${ekstreHref(cari)}&islem=1`}
+          />
+        </ListGroup>
       ) : (
-        <p className="px-1 py-3 text-center text-[0.86rem] text-muted-foreground">Bu cari için hareket kaydı yok.</p>
+        <p className="px-1 py-3 text-center text-[0.86rem] text-muted-foreground">
+          Bu müşteri için cari hesap açılmamış; açık hesap satışı yapıldığında hareketler burada görünür.
+        </p>
       )}
     </div>
   )

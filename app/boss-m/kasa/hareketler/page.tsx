@@ -32,7 +32,7 @@ import { ChipRow, ListGroup, Segmented, TONE_SOFT, type BossTone } from '@/compo
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { onNativeSession, readNativeSession } from '@/lib/boss-bridge'
 import { bossHaptic } from '@/lib/boss-haptic'
-import { liraTR, parseDisplayMoneyTR, parseMoneyTR } from '@/lib/boss-money'
+import { liraTR, parseDisplayMoneyTR, parseMoneyTR, withCurrencyTR } from '@/lib/boss-money'
 import {
   flattenExpenseCategoryOptions,
   loadAccountsPage,
@@ -50,6 +50,9 @@ import {
   rangeFor,
   rangeKeyOf,
   updateHareket,
+  postCariMovement,
+  cariIncreasesDebt,
+  type CariParty,
   type HareketFilters,
   type HareketItem,
   type HareketPage,
@@ -57,6 +60,7 @@ import {
   type HareketSortBy,
   type HareketTypeFilter,
 } from '@/lib/boss-hareketler'
+import type { Account } from '@/lib/boss-mock'
 import { cn } from '@/lib/utils'
 
 const PAGE_SIZE = 50
@@ -75,6 +79,25 @@ const KIND_OPTIONS: Array<{ id: HareketTypeFilter; label: string }> = [
   { id: 'payroll', label: 'Maaş / avans' },
 ]
 
+const CUSTOMER_KIND_OPTIONS: Array<{ id: HareketTypeFilter; label: string }> = [
+  { id: '', label: 'Tümü' },
+  { id: 'CUSTOMER_PAYMENT', label: 'Açık hesap / borç' },
+  { id: 'CUSTOMER_COLLECTION', label: 'Tahsilatlar' },
+]
+
+const SUPPLIER_KIND_OPTIONS: Array<{ id: HareketTypeFilter; label: string }> = [
+  { id: '', label: 'Tümü' },
+  { id: 'SUPPLIER_INVOICE', label: 'Faturalar' },
+  { id: 'SUPPLIER_PAYMENT', label: 'Ödemeler' },
+  { id: 'SUPPLIER_RETURN', label: 'İadeler' },
+  { id: 'SUPPLIER_COLLECTION', label: 'Tahsilatlar' },
+  { id: 'EXPENSE', label: 'Giderler' },
+]
+
+function kindOptionsFor(party: CariParty | null) {
+  return party === 'customer' ? CUSTOMER_KIND_OPTIONS : party === 'supplier' ? SUPPLIER_KIND_OPTIONS : KIND_OPTIONS
+}
+
 const SORT_OPTIONS: Array<{ id: HareketSortBy; label: string }> = [
   { id: 'occurredAt', label: 'Tarih' },
   { id: 'amount', label: 'Tutar' },
@@ -82,7 +105,7 @@ const SORT_OPTIONS: Array<{ id: HareketSortBy; label: string }> = [
   { id: 'description', label: 'Açıklama' },
 ]
 
-const KIND_IDS = new Set(KIND_OPTIONS.map((k) => k.id))
+const KIND_IDS = new Set([...KIND_OPTIONS, ...CUSTOMER_KIND_OPTIONS, ...SUPPLIER_KIND_OPTIONS].map((k) => k.id))
 const SORT_IDS = new Set(SORT_OPTIONS.map((k) => k.id))
 
 /* ── URL ↔ filtre ─────────────────────────────────────────────────────────── */
@@ -95,6 +118,8 @@ function readFiltersFromUrl(): HareketFilters {
   const ymd = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
   return {
     accountId: p.get('accountId')?.trim() ?? '',
+    customerId: p.get('customerId')?.trim() ?? '',
+    supplierId: p.get('customerId') ? '' : (p.get('supplierId')?.trim() ?? ''),
     q: p.get('q') ?? '',
     kind: KIND_IDS.has(kind) ? kind : '',
     from: ymd(p.get('from')),
@@ -110,7 +135,11 @@ function readFiltersFromUrl(): HareketFilters {
 
 function writeFiltersToUrl(f: HareketFilters) {
   if (typeof window === 'undefined') return
+  const prev = new URLSearchParams(window.location.search)
   const p = new URLSearchParams()
+  if (f.customerId) p.set('customerId', f.customerId)
+  if (f.supplierId) p.set('supplierId', f.supplierId)
+  if (prev.get('ad') && (f.customerId || f.supplierId)) p.set('ad', prev.get('ad')!)
   if (f.accountId) p.set('accountId', f.accountId)
   if (f.q.trim()) p.set('q', f.q.trim())
   if (f.kind) p.set('tur', f.kind)
@@ -147,12 +176,23 @@ function statMoney(n: number): string {
   return liraTR(n, Math.abs(n) >= 1000 || Math.abs(n) % 1 === 0 ? 0 : 2)
 }
 
-function signedMoney(h: HareketItem): string {
+function signedMoney(h: HareketItem, party?: CariParty | null): string {
+  if (party) {
+    const n = h.cariSigned
+    return `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n) || h.amount)}`
+  }
   if (h.direction === 'none') return money(h.amount)
   return `${h.direction === 'in' ? '+' : '−'}${money(h.amount)}`
 }
 
-function directionMeta(h: HareketItem): { icon: LucideIcon; tone: BossTone; text: string } {
+/** Kasa görünümünde giriş/çıkış; cari ekstrede borç artıran kırmızı, kapatan yeşil. */
+function directionMeta(h: HareketItem, party?: CariParty | null): { icon: LucideIcon; tone: BossTone; text: string } {
+  if (party) {
+    if (Math.abs(h.cariSigned) < 0.009) return { icon: MinusCircle, tone: 'neutral', text: 'text-muted-foreground' }
+    return cariIncreasesDebt(party, h.cariSigned)
+      ? { icon: ArrowUpCircle, tone: 'bad', text: 'text-danger' }
+      : { icon: ArrowDownCircle, tone: 'good', text: 'text-success' }
+  }
   if (h.type === 'TRANSFER_IN' || h.type === 'TRANSFER_OUT') {
     return { icon: ArrowLeftRight, tone: 'info', text: h.direction === 'in' ? 'text-success' : 'text-danger' }
   }
@@ -174,9 +214,9 @@ function hareketSubtitle(h: HareketItem, showAccount: boolean): string {
   return parts.filter(Boolean).join(' · ')
 }
 
-function shareText(h: HareketItem): string {
+function shareText(h: HareketItem, party?: CariParty | null): string {
   return [
-    `${h.typeLabel}: ${signedMoney(h)}`,
+    `${h.typeLabel}: ${signedMoney(h, party)}`,
     hareketTitle(h),
     h.accountName ? `Hesap: ${h.accountName}` : '',
     `Tarih: ${formatYmdTR(h.day)} ${h.time}`,
@@ -219,6 +259,8 @@ export default function BossMHesapHareketleriPage() {
   const [rangeOpen, setRangeOpen] = useState(false)
   const [selected, setSelected] = useState<HareketItem | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [cariPayOpen, setCariPayOpen] = useState(false)
+  const [partyName, setPartyName] = useState('')
   const seq = useRef(0)
 
   const { data: accData } = useBossLoad(loadAccountsPage, { accounts: [], source: 'mock' })
@@ -228,6 +270,9 @@ export default function BossMHesapHareketleriPage() {
   // URL'den ilk filtreler
   useEffect(() => {
     const f = readFiltersFromUrl()
+    const sp = new URLSearchParams(window.location.search)
+    setPartyName(sp.get('ad') ?? '')
+    if (sp.get('islem') === '1' && (f.customerId || f.supplierId)) setCariPayOpen(true)
     setFilters(f)
     setSearchText(f.q)
     setReady(true)
@@ -309,22 +354,41 @@ export default function BossMHesapHareketleriPage() {
   const anyFilter =
     Boolean(filters.q || filters.kind || filters.from || filters.to) || adv > 0
 
+  const party: CariParty | null = filters.customerId ? 'customer' : filters.supplierId ? 'supplier' : null
+  const partyId = filters.customerId || filters.supplierId
+
+  /** Cari ekstrede yürüyen bakiye: dönem sonundan geriye (yalnız yeni → eski tarih sırasında). */
+  const viewItems = useMemo(() => {
+    if (!party) return items
+    const close = pageData?.closingBalance
+    if (close == null || filters.sortBy !== 'occurredAt' || filters.sortDir !== 'desc') {
+      return items.map((h) => ({ ...h, runningBalance: null }))
+    }
+    let run = close
+    return items.map((h) => {
+      const row = { ...h, runningBalance: run }
+      run -= h.cariSigned
+      return row
+    })
+  }, [items, party, pageData?.closingBalance, filters.sortBy, filters.sortDir])
+
   const groups = useMemo(() => {
+    const val = (h: HareketItem) => (party ? h.cariSigned : h.signed)
     const out: Array<{ day: string; items: HareketItem[]; net: number }> = []
     if (filters.sortBy !== 'occurredAt') {
-      return [{ day: '', items, net: items.reduce((a, h) => a + h.signed, 0) }]
+      return [{ day: '', items: viewItems, net: viewItems.reduce((a, h) => a + val(h), 0) }]
     }
-    for (const h of items) {
+    for (const h of viewItems) {
       const last = out[out.length - 1]
       if (last && last.day === h.day) {
         last.items.push(h)
-        last.net += h.signed
+        last.net += val(h)
       } else {
-        out.push({ day: h.day, items: [h], net: h.signed })
+        out.push({ day: h.day, items: [h], net: val(h) })
       }
     }
     return out
-  }, [items, filters.sortBy])
+  }, [viewItems, filters.sortBy, party])
 
   const total = pageData?.total ?? 0
   const hasMore = items.length < total && items.length > 0
@@ -332,15 +396,16 @@ export default function BossMHesapHareketleriPage() {
 
   async function shareList() {
     const head = [
-      account ? `${account.name} hareketleri` : 'Hesap hareketleri',
+      party ? `${partyName || 'Cari'} hesap ekstresi` : account ? `${account.name} hareketleri` : 'Hesap hareketleri',
       rangeLabel,
-      pageData ? `Giriş ${money(pageData.periodIn)} · Çıkış ${money(pageData.periodOut)} · Net ${money(pageData.periodIn - pageData.periodOut)}` : '',
+      party && pageData?.closingBalance != null ? `Bakiye ${money(Math.abs(pageData.closingBalance))} (${pageData.closingBalance >= 0 ? 'size borçlu' : 'siz borçlusunuz'})` : '',
+      !party && pageData ? `Giriş ${money(pageData.periodIn)} · Çıkış ${money(pageData.periodOut)} · Net ${money(pageData.periodIn - pageData.periodOut)}` : '',
     ]
       .filter(Boolean)
       .join('\n')
     const lines = items
       .slice(0, 200)
-      .map((h) => `${formatYmdTR(h.day)} ${h.time} · ${hareketTitle(h)} · ${signedMoney(h)}`)
+      .map((h) => `${formatYmdTR(h.day)} ${h.time} · ${hareketTitle(h)} · ${signedMoney(h, party)}`)
     const r = await shareOrCopy(`${head}\n\n${lines.join('\n')}`)
     if (r === 'copied') setToast('Liste panoya kopyalandı')
     else if (r === 'failed') setToast('Paylaşılamadı')
@@ -349,8 +414,8 @@ export default function BossMHesapHareketleriPage() {
   return (
     <main className="flex flex-col gap-3 pb-28">
       <BossMPageHeader
-        title={account ? account.name : 'Hesap hareketleri'}
-        subtitle={account ? 'Hesap hareketleri' : 'Tüm hesaplar'}
+        title={party ? partyName || 'Cari ekstre' : account ? account.name : 'Hesap hareketleri'}
+        subtitle={party ? (party === 'customer' ? 'Müşteri hesap ekstresi' : 'Tedarikçi hesap ekstresi') : account ? 'Hesap hareketleri' : 'Tüm hesaplar'}
         showBack
         trailing={
           <>
@@ -376,7 +441,7 @@ export default function BossMHesapHareketleriPage() {
       />
 
       {/* Hesap seçimi */}
-      {accounts.length > 0 ? (
+      {!party && accounts.length > 0 ? (
         <ChipRow
           options={[{ id: '', label: 'Tüm hesaplar' }, ...accounts.map((a) => ({ id: a.id, label: a.name }))]}
           value={filters.accountId}
@@ -391,6 +456,7 @@ export default function BossMHesapHareketleriPage() {
         hasAccount={Boolean(filters.accountId)}
         balance={account ? parseDisplayMoneyTR(account.balance) : null}
         rangeLabel={rangeLabel}
+        party={party}
       />
 
       {/* Arama */}
@@ -447,7 +513,7 @@ export default function BossMHesapHareketleriPage() {
         </button>
       </div>
 
-      <ChipRow options={KIND_OPTIONS} value={filters.kind} onChange={(id) => patch({ kind: id })} />
+      <ChipRow options={kindOptionsFor(party)} value={filters.kind} onChange={(id) => patch({ kind: id })} />
 
       {anyFilter ? (
         <div className="flex items-center justify-between px-5 text-[0.78rem]">
@@ -458,7 +524,12 @@ export default function BossMHesapHareketleriPage() {
             type="button"
             onClick={() => {
               setSearchText('')
-              setFilters({ ...DEFAULT_HAREKET_FILTERS, accountId: filters.accountId })
+              setFilters({
+                ...DEFAULT_HAREKET_FILTERS,
+                accountId: filters.accountId,
+                customerId: filters.customerId,
+                supplierId: filters.supplierId,
+              })
             }}
             className="!min-h-0 font-semibold text-primary"
           >
@@ -497,7 +568,20 @@ export default function BossMHesapHareketleriPage() {
                   <p className="text-[0.78rem] font-semibold uppercase tracking-wide text-muted-foreground">
                     {formatDayHeaderTR(g.day)}
                   </p>
-                  <p className={cn('text-[0.78rem] font-semibold tabular-nums', g.net > 0 ? 'text-success' : g.net < 0 ? 'text-danger' : 'text-muted-foreground')}>
+                  <p
+                    className={cn(
+                      'text-[0.78rem] font-semibold tabular-nums',
+                      Math.abs(g.net) < 0.009
+                        ? 'text-muted-foreground'
+                        : party
+                          ? cariIncreasesDebt(party, g.net)
+                            ? 'text-danger'
+                            : 'text-success'
+                          : g.net > 0
+                            ? 'text-success'
+                            : 'text-danger',
+                    )}
+                  >
                     {g.net > 0 ? '+' : g.net < 0 ? '−' : ''}
                     {money(Math.abs(g.net))}
                   </p>
@@ -509,6 +593,7 @@ export default function BossMHesapHareketleriPage() {
                     key={h.id}
                     h={h}
                     showAccount={!filters.accountId}
+                    party={party}
                     showDate={!g.day}
                     onClick={() => setSelected(h)}
                   />
@@ -533,15 +618,45 @@ export default function BossMHesapHareketleriPage() {
       )}
 
       {/* Ekle */}
-      <Link
-        href={addHref}
-        prefetch
-        onClick={() => bossHaptic('medium')}
-        className="boss-press fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-[0.95rem] font-semibold text-primary-foreground shadow-[var(--boss-shadow-float)]"
-      >
-        <Plus size={20} strokeWidth={2.4} />
-        Hareket ekle
-      </Link>
+      {party ? (
+        <button
+          type="button"
+          onClick={() => {
+            bossHaptic('medium')
+            setCariPayOpen(true)
+          }}
+          className="boss-press fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-[0.95rem] font-semibold text-primary-foreground shadow-[var(--boss-shadow-float)]"
+        >
+          <Plus size={20} strokeWidth={2.4} />
+          {party === 'customer' ? 'Tahsilat al' : 'Ödeme yap'}
+        </button>
+      ) : (
+        <Link
+          href={addHref}
+          prefetch
+          onClick={() => bossHaptic('medium')}
+          className="boss-press fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-4 z-30 flex h-14 items-center gap-2 rounded-full bg-primary px-5 text-[0.95rem] font-semibold text-primary-foreground shadow-[var(--boss-shadow-float)]"
+        >
+          <Plus size={20} strokeWidth={2.4} />
+          Hareket ekle
+        </Link>
+      )}
+
+      {party && partyId ? (
+        <CariPaySheet
+          open={cariPayOpen}
+          party={party}
+          partyId={partyId}
+          partyName={partyName}
+          accounts={accounts}
+          onClose={() => setCariPayOpen(false)}
+          onDone={(msg) => {
+            setCariPayOpen(false)
+            setToast(msg)
+            void load(filters, 1)
+          }}
+        />
+      ) : null}
 
       {toast ? (
         <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+9.5rem)] z-40 flex justify-center px-6">
@@ -572,6 +687,7 @@ export default function BossMHesapHareketleriPage() {
 
       <DetailSheet
         item={selected}
+        party={party}
         onClose={() => setSelected(null)}
         onChanged={(msg) => {
           setSelected(null)
@@ -579,11 +695,16 @@ export default function BossMHesapHareketleriPage() {
           void load(filters, 1)
         }}
         onDuplicate={(h) => {
+          if (party) {
+            setSelected(null)
+            setCariPayOpen(true)
+            return
+          }
           const type = h.type === 'CASH_OUT' ? 'cikis' : h.type === 'EXPENSE' ? 'gider' : h.type.startsWith('TRANSFER') ? 'transfer' : 'giris'
           router.push(`/boss-m/kasa/hareket?type=${type}${h.accountId ? `&accountId=${encodeURIComponent(h.accountId)}` : ''}`)
         }}
         onShare={async (h) => {
-          const r = await shareOrCopy(shareText(h))
+          const r = await shareOrCopy(shareText(h, party))
           if (r === 'copied') setToast('Panoya kopyalandı')
           else if (r === 'failed') setToast('Paylaşılamadı')
         }}
@@ -600,14 +721,56 @@ function SummaryCard({
   hasAccount,
   balance,
   rangeLabel,
+  party,
 }: {
   data: HareketPage | null
   loading: boolean
   hasAccount: boolean
   balance: number | null
   rangeLabel: string
+  party: CariParty | null
 }) {
   if (loading && !data) return <BossMSkeletonCard />
+  if (party) {
+    const inn = data?.periodIn ?? 0
+    const out = data?.periodOut ?? 0
+    // Panel cariPeriodDebitCredit: müşteride giriş = borç, tedarikçide çıkış = borç.
+    const debit = party === 'customer' ? inn : out
+    const credit = party === 'customer' ? out : inn
+    const close = data?.closingBalance ?? null
+    return (
+      <div className="mx-4 rounded-2xl bg-card p-4">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[0.8rem] text-muted-foreground">Güncel bakiye</p>
+          <p className="text-[0.8rem] text-muted-foreground">{rangeLabel}</p>
+        </div>
+        {close != null ? (
+          <>
+            <p
+              className={cn(
+                'mt-1 text-[2rem] font-bold leading-tight tabular-nums',
+                Math.abs(close) < 0.009 ? 'text-foreground' : close > 0 ? 'text-success' : 'text-danger',
+              )}
+            >
+              {money(Math.abs(close))}
+            </p>
+            <p className="text-[0.82rem] text-muted-foreground">
+              {Math.abs(close) < 0.009 ? 'Açık bakiye yok' : close > 0 ? 'Size borçlu (alacağınız)' : 'Siz borçlusunuz'}
+            </p>
+          </>
+        ) : null}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Stat label="Borç" value={statMoney(debit)} tone="text-foreground" />
+          <Stat label="Alacak" value={statMoney(credit)} tone="text-foreground" />
+        </div>
+        {data && data.openingBalance != null ? (
+          <p className="mt-3 border-t border-border/70 pt-3 text-[0.8rem] text-muted-foreground">
+            Dönem başı bakiye <span className="font-semibold text-foreground tabular-nums">{money(data.openingBalance)}</span>
+          </p>
+        ) : null}
+      </div>
+    )
+  }
   const inn = data?.periodIn ?? 0
   const out = data?.periodOut ?? 0
   const net = inn - out
@@ -656,13 +819,15 @@ function HareketRow({
   showAccount,
   showDate,
   onClick,
+  party,
 }: {
   h: HareketItem
   showAccount: boolean
   showDate: boolean
   onClick: () => void
+  party: CariParty | null
 }) {
-  const m = directionMeta(h)
+  const m = directionMeta(h, party)
   const sub = hareketSubtitle(h, showAccount)
   return (
     <button
@@ -684,7 +849,7 @@ function HareketRow({
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end">
-        <span className={cn('text-[0.92rem] font-semibold tabular-nums', m.text)}>{signedMoney(h)}</span>
+        <span className={cn('text-[0.92rem] font-semibold tabular-nums', m.text)}>{signedMoney(h, party)}</span>
         {h.runningBalance != null ? (
           <span className="text-[0.68rem] text-muted-foreground tabular-nums">Bakiye {money(h.runningBalance)}</span>
         ) : null}
@@ -967,12 +1132,14 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 
 function DetailSheet({
   item,
+  party,
   onClose,
   onChanged,
   onDuplicate,
   onShare,
 }: {
   item: HareketItem | null
+  party: CariParty | null
   onClose: () => void
   onChanged: (msg: string) => void
   onDuplicate: (h: HareketItem) => void
@@ -997,7 +1164,7 @@ function DetailSheet({
 
   if (!item) return null
   const h = item
-  const m = directionMeta(h)
+  const m = directionMeta(h, party)
 
   async function save() {
     const n = parseMoneyTR(amount)
@@ -1056,8 +1223,8 @@ function DetailSheet({
     ) : (
       <div className="grid grid-cols-4 gap-2">
         <SheetAction icon={Pencil} label="Düzenle" disabled={!h.editable} onClick={() => setMode('edit')} />
-        <SheetAction icon={Trash2} label="Sil" tone="bad" disabled={!h.editable} onClick={() => setMode('delete')} />
-        <SheetAction icon={Copy} label="Benzerini ekle" onClick={() => onDuplicate(h)} />
+        <SheetAction icon={Trash2} label="Sil" tone="bad" disabled={!h.deletable} onClick={() => setMode('delete')} />
+        <SheetAction icon={Copy} label={party === 'customer' ? 'Tahsilat al' : party === 'supplier' ? 'Ödeme yap' : 'Benzerini ekle'} onClick={() => onDuplicate(h)} />
         <SheetAction icon={Share2} label="Paylaş" onClick={() => onShare(h)} />
       </div>
     )
@@ -1068,7 +1235,7 @@ function DetailSheet({
         <span className={cn('flex h-12 w-12 items-center justify-center rounded-2xl', TONE_SOFT[m.tone])}>
           <m.icon size={24} />
         </span>
-        <p className={cn('mt-1 text-[2rem] font-bold tabular-nums leading-tight', m.text)}>{signedMoney(h)}</p>
+        <p className={cn('mt-1 text-[2rem] font-bold tabular-nums leading-tight', m.text)}>{signedMoney(h, party)}</p>
         <p className="max-w-full truncate px-4 text-center text-[0.9rem] text-ink-soft">{hareketTitle(h)}</p>
       </div>
 
@@ -1140,7 +1307,12 @@ function DetailSheet({
               </ListGroup>
             </>
           ) : null}
-          {!h.editable ? (
+          {!h.editable && h.deletable ? (
+            <p className="mt-3 px-1 text-[0.76rem] text-muted-foreground">
+              Transfer düzenlenemez; yanlışsa silip yeniden ekleyin (karşı hesaptaki kayıt da silinir).
+            </p>
+          ) : null}
+          {!h.editable && !h.deletable ? (
             <p className="mt-3 px-1 text-[0.76rem] text-muted-foreground">
               Bu hareket satış, cari veya fatura kaydından otomatik oluştu; değiştirmek için kaynağındaki kaydı düzenleyin.
             </p>
@@ -1179,5 +1351,135 @@ function SheetAction({
       </span>
       <span className="text-center text-[0.72rem] font-medium leading-tight text-ink-soft">{label}</span>
     </button>
+  )
+}
+
+function CariPaySheet({
+  open,
+  party,
+  partyId,
+  partyName,
+  accounts,
+  onClose,
+  onDone,
+}: {
+  open: boolean
+  party: CariParty
+  partyId: string
+  partyName: string
+  accounts: Account[]
+  onClose: () => void
+  onDone: (msg: string) => void
+}) {
+  const [accountId, setAccountId] = useState('')
+  const [amount, setAmount] = useState('')
+  const [when, setWhen] = useState('')
+  const [desc, setDesc] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setAccountId((prev) => (prev && accounts.some((a) => a.id === prev) ? prev : accounts[0]?.id ?? ''))
+    setAmount('')
+    setWhen(isoToLocalInput(new Date().toISOString()))
+    setDesc('')
+    setErr(null)
+    setBusy(false)
+  }, [open, accounts])
+
+  const title = party === 'customer' ? 'Tahsilat al' : 'Ödeme yap'
+
+  async function save() {
+    const n = parseMoneyTR(amount)
+    if (!(n > 0)) {
+      setErr('Geçerli bir tutar girin.')
+      return
+    }
+    if (!accountId) {
+      setErr(party === 'customer' ? 'Paranın girdiği kasa veya bankayı seçin.' : 'Ödemenin çıktığı kasa veya bankayı seçin.')
+      return
+    }
+    setBusy(true)
+    setErr(null)
+    const res = await postCariMovement({
+      party,
+      partyId,
+      partyName: partyName || undefined,
+      accountId,
+      amount: n,
+      description: desc,
+      occurredAt: when || undefined,
+    })
+    setBusy(false)
+    if (!res.ok) {
+      setErr(res.error ?? 'Kaydedilemedi.')
+      return
+    }
+    bossHaptic('medium')
+    onDone(party === 'customer' ? 'Tahsilat kaydedildi' : 'Ödeme kaydedildi')
+  }
+
+  return (
+    <BossMBottomSheet
+      open={open}
+      title={title}
+      subtitle={partyName || undefined}
+      onClose={onClose}
+      footer={
+        <button
+          type="button"
+          disabled={busy}
+          onClick={save}
+          className="min-h-[3rem] w-full rounded-xl bg-primary text-[0.95rem] font-semibold text-primary-foreground disabled:opacity-60"
+        >
+          {busy ? 'Kaydediliyor…' : title}
+        </button>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {err ? (
+          <p className="rounded-xl bg-danger/10 px-3 py-2 text-[0.84rem] text-danger" role="alert">
+            {err}
+          </p>
+        ) : null}
+        <div className="rounded-xl bg-surface-2 px-3.5 py-2.5">
+          <p className="text-[0.74rem] text-muted-foreground">Tutar</p>
+          <BossMMoneyInput value={amount} onChange={setAmount} autoFocus />
+        </div>
+        <section>
+          <p className="mb-2 text-[0.8rem] font-semibold text-muted-foreground">
+            {party === 'customer' ? 'Para hangi hesaba girdi?' : 'Ödeme hangi hesaptan çıktı?'}
+          </p>
+          {accounts.length === 0 ? (
+            <p className="text-[0.84rem] text-muted-foreground">Önce Kasa ve banka sayfasından bir hesap ekleyin.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {accounts.map((a) => (
+                <CatChip key={a.id} on={a.id === accountId} label={`${a.name} · ${withCurrencyTR(a.balance, a.currency)}`} onClick={() => setAccountId(a.id)} />
+              ))}
+            </div>
+          )}
+        </section>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[0.78rem] font-medium text-muted-foreground">Tarih ve saat</span>
+          <input
+            type="datetime-local"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+            className="h-12 rounded-xl bg-surface-2 px-3 text-[0.92rem] text-foreground outline-none"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[0.78rem] font-medium text-muted-foreground">Açıklama</span>
+          <input
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+            placeholder={party === 'customer' ? 'Örn. nakit tahsilat' : 'Örn. fatura ödemesi'}
+            className="h-12 rounded-xl bg-surface-2 px-3 text-[0.92rem] text-foreground outline-none placeholder:text-muted-foreground"
+          />
+        </label>
+      </div>
+    </BossMBottomSheet>
   )
 }
