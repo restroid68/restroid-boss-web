@@ -13,7 +13,9 @@ import {
   Percent,
   Receipt,
   SearchX,
+  Sunrise,
   Trash2,
+  TriangleAlert,
   Truck,
   User,
   Users,
@@ -53,10 +55,13 @@ const CATEGORY_ICON: Partial<Record<AlertFilter, LucideIcon>> = {
   Tedarikçi: Truck,
   Personel: Users,
   Rezervasyon: CalendarCheck,
+  'Sabah özeti': Sunrise,
+  Uyarı: TriangleAlert,
   Silme: Trash2,
 }
 
 function toneOfAlert(a: AuditAlert): BossTone {
+  if (a.category === 'Sabah özeti') return 'primary'
   return a.severity === 'kritik' ? 'bad' : 'warn'
 }
 
@@ -154,7 +159,8 @@ export default function BossMDenetimPage() {
 
   const unreadCount = alerts.filter((a) => a.unread).length
   const kritikCount = alerts.filter((a) => a.severity === 'kritik').length
-  const uyariCount = alerts.length - kritikCount
+  // Sabah özeti bilgilendirmedir; uyarı sayısına katılmaz.
+  const uyariCount = alerts.filter((a) => a.severity !== 'kritik' && a.category !== 'Sabah özeti').length
   const filtered = activeFilter === 'Tümü' ? alerts : alerts.filter((a) => a.category === activeFilter)
   const open = openId ? (alerts.find((a) => a.id === openId) ?? null) : null
 

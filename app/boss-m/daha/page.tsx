@@ -28,6 +28,7 @@ import {
   Repeat,
   Search,
   ShoppingBag,
+  Sunrise,
   SlidersHorizontal,
   Store,
   TrendingUp,
@@ -136,6 +137,7 @@ const GROUPS: Group[] = [
   {
     title: 'Satış',
     items: [
+      { href: '/boss-m/sabah', label: 'Sabah özeti', hint: 'Dünün satışı ve dikkat isteyen durumlar', icon: Sunrise, tone: 'primary' },
       { href: '/boss-m/siparisler/online', label: 'Online siparişler', hint: 'Yemek platformlarından gelenler', icon: ShoppingBag, tone: 'warn' },
       { href: '/boss-m/siparisler/qr', label: 'QR siparişler', hint: 'Masadan QR ile verilenler', icon: QrCode, tone: 'info' },
       {

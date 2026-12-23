@@ -21,6 +21,8 @@ export type BossNotificationApiRow = {
 
 export const DENETIM_FILTERS: AlertFilter[] = [
   'Tümü',
+  'Uyarı',
+  'Sabah özeti',
   'İptal',
   'Zayi',
   'İkram',
@@ -92,12 +94,19 @@ function eventCategory(eventType: string): AlertFilter {
       return 'Personel'
     case 'reservation':
       return 'Rezervasyon'
+    case 'daily_brief':
+      return 'Sabah özeti'
+    case 'anomaly':
+      return 'Uyarı'
     default:
       return 'Tümü'
   }
 }
 
-function eventSeverity(eventType: string, action?: string): AuditAlert['severity'] {
+function eventSeverity(eventType: string, action?: string, level?: string): AuditAlert['severity'] {
+  // Olağan dışı durum: sunucunun verdiği önem düzeyi geçerlidir.
+  if (eventType === 'anomaly') return level === 'high' ? 'kritik' : 'uyari'
+  if (eventType === 'daily_brief') return 'uyari'
   if (
     eventType === 'cancel' ||
     eventType === 'waste' ||
@@ -239,6 +248,11 @@ export function displayBossNotificationSummary(raw: BossNotificationApiRow): str
 
 /** Rezervasyon talebi bildirimi doğrudan rezervasyonun inceleme ekranına götürür. */
 function notificationHref(eventType: string, raw: BossNotificationApiRow): string | undefined {
+  // Sabah özeti ve ondan doğan uyarılar o günün özet ekranını açar.
+  if (eventType === 'daily_brief' || eventType === 'anomaly') {
+    const day = String(raw.detailJson?.dayKey ?? '').trim()
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? `/boss-m/sabah/${day}` : '/boss-m/sabah'
+  }
   if (eventType !== 'reservation') return undefined
   const id = String(raw.detailJson?.reservationId ?? '').trim()
   return id ? `/boss-m/rezervasyon/${encodeURIComponent(id)}` : '/boss-m/rezervasyon'
@@ -251,13 +265,32 @@ export function mapNotificationToAuditAlert(
   const eventType = String(raw.eventType ?? '').trim()
   const table = String(raw.tableNumber ?? '').trim()
   const title = String(raw.title ?? '').trim() || 'Hareket'
-  const actor = actorFromNotification(raw)
-  const summary = displayBossNotificationSummary(raw)
+  // Sistem bildirimi: yapan kişi yoktur, «Personel» yazılmaz.
+  const system = eventType === 'daily_brief' || eventType === 'anomaly'
+  const actor = system ? '' : actorFromNotification(raw)
+  const summary = system ? String(raw.summary ?? '').trim() : displayBossNotificationSummary(raw)
   const party = String(raw.detailJson?.partyName ?? '').trim()
   const action = String(raw.detailJson?.action ?? '').trim()
+  if (eventType === 'daily_brief') {
+    // Özet bir kayıp değil: tutar sütunu boş kalır, satırda gün ve özet cümlesi yazar.
+    const dayLabel = title.includes('·') ? title.slice(title.indexOf('·') + 1).trim() : ''
+    return {
+      id: String(raw.id ?? `n-${index}`),
+      severity: 'uyari',
+      category: 'Sabah özeti',
+      title: dayLabel ? `Sabah özeti · ${dayLabel}` : 'Sabah özeti',
+      who: '',
+      target: summary || '—',
+      amount: '—',
+      time: formatBossEventTime(raw.createdAt),
+      unread: !raw.readAt,
+      summary,
+      href: notificationHref(eventType, raw),
+    }
+  }
   return {
     id: String(raw.id ?? `n-${index}`),
-    severity: eventSeverity(eventType, action),
+    severity: eventSeverity(eventType, action, String(raw.detailJson?.severity ?? '')),
     category: eventCategory(eventType),
     title,
     who: actor,

@@ -153,6 +153,8 @@ export type AlertFilter =
   | 'Tedarikçi'
   | 'Personel'
   | 'Rezervasyon'
+  | 'Sabah özeti'
+  | 'Uyarı'
   | 'Silme'
   | 'Ödemesiz'
 

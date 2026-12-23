@@ -1,7 +1,19 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { BadgeCheck, Bell, BookUser, CalendarCheck, Palette, Receipt, Truck, Users, Wallet } from 'lucide-react'
+import {
+  BadgeCheck,
+  Bell,
+  BookUser,
+  CalendarCheck,
+  Palette,
+  Receipt,
+  Sunrise,
+  TriangleAlert,
+  Truck,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMSwitch } from '@/components/boss/BossMSwitch'
 import { ListGroup, ListRow, SectionTitle } from '@/components/boss/ui'
@@ -16,6 +28,8 @@ import {
 import { fetchReservationModuleStatus, RESERVATION_STATUS_CACHE_KEY } from '@/lib/boss-rezervasyon'
 
 const LEDGER_ROWS = [
+  ['daily_brief', 'Sabah özeti', 'Her sabah bir önceki günün satış özeti', Sunrise],
+  ['anomaly', 'Olağan dışı durum', 'Alışılmadık iptal ve indirim, çıkış yapmayan personel', TriangleAlert],
   ['expense', 'Gider', 'Yeni gider kaydı girildiğinde', Receipt],
   ['cash_book', 'Kasa defteri', 'Kasaya para girişi ve çıkışı', Wallet],
   ['customer', 'Müşteri', 'Müşteri hesabı hareketleri', BookUser],
@@ -30,6 +44,8 @@ export default function BossMSistemPage() {
   const ios = useNativeIos()
 
   type LedgerCats = {
+    daily_brief: boolean
+    anomaly: boolean
     expense: boolean
     cash_book: boolean
     customer: boolean
@@ -41,6 +57,8 @@ export default function BossMSistemPage() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false)
   const [notificationsBusy, setNotificationsBusy] = useState(false)
   const [ledgerCats, setLedgerCats] = useState<LedgerCats>({
+    daily_brief: true,
+    anomaly: true,
     expense: true,
     cash_book: true,
     customer: true,
@@ -71,6 +89,8 @@ export default function BossMSistemPage() {
       const c = prefs.data.categories ?? {}
       setAllCategories(c)
       setLedgerCats({
+        daily_brief: c.daily_brief !== false,
+        anomaly: c.anomaly !== false,
         expense: c.expense !== false,
         cash_book: c.cash_book !== false,
         customer: c.customer !== false,
@@ -159,7 +179,7 @@ export default function BossMSistemPage() {
 
       {notificationsEnabled ? (
         <section>
-          <SectionTitle>Hangi işlemlerde haber verilsin</SectionTitle>
+          <SectionTitle>Hangi durumlarda haber verilsin</SectionTitle>
           <ListGroup className="mx-4">
             {LEDGER_ROWS.filter(([key]) => key !== 'reservation' || reservation.active).map(([key, label, hint, icon]) => (
               <ListRow
