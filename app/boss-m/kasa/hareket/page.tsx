@@ -105,6 +105,19 @@ export default function BossMHareketPage() {
     (!isExpense || !!catId) &&
     (!isTransfer || (!!targetId && targetId !== accountId))
 
+  // Kaydet pasifken nedenini butonun üstünde söyle (yalnız tutar girildikten sonra; boş formda gürültü olmasın).
+  const saveBlocker = !rawAmount.trim()
+    ? null
+    : parseMoneyTR(rawAmount) <= 0
+      ? 'Geçerli bir tutar girin'
+      : !accountId
+        ? 'Hesap seçin'
+        : isExpense && !catId
+          ? 'Gider kategorisi seçin'
+          : isTransfer && (!targetId || targetId === accountId)
+            ? 'Hedef hesabı seçin'
+            : null
+
   useEffect(() => {
     setType(readTypeFromUrl())
   }, [])
@@ -251,67 +264,8 @@ export default function BossMHareketPage() {
           />
         </section>
 
-        {/* Hesap — klavye açıkken gizli */}
-        {!amountKeyboard && (
-          <section>
-            <SectionTitle
-              action={
-                <button
-                  type="button"
-                  onClick={() => setShowNewAccount((v) => !v)}
-                  className="!min-h-0 text-[0.8rem] font-semibold text-primary"
-                >
-                  {showNewAccount ? 'Vazgeç' : 'Hesap ekle'}
-                </button>
-              }
-            >
-              {isTransfer ? 'Hangi hesaptan' : 'Hesap'}
-            </SectionTitle>
-            {loading ? (
-              <div className="mx-4 h-28 rounded-2xl boss-skeleton" />
-            ) : accounts.length === 0 ? (
-              <div className="mx-4 rounded-2xl bg-card px-4 py-5 text-center text-[0.86rem] text-muted-foreground">
-                Henüz hesap yok. Sağ üstten «Hesap ekle»ye basın.
-              </div>
-            ) : (
-              <ListGroup className="mx-4">{accountRows(accountId, setAccountId)}</ListGroup>
-            )}
-            {showNewAccount ? (
-              <div className="mt-3 px-4">
-                <BossMSearchCreate
-                  items={accounts.map((a) => ({ id: a.id, label: a.name }))}
-                  valueId=""
-                  placeholder={addingAccount ? 'Ekleniyor…' : 'Yeni hesap adı'}
-                  onSelect={(item) => {
-                    setAccountId(item.id)
-                    setShowNewAccount(false)
-                  }}
-                  onCreate={async (name) => {
-                    const created = await handleAddAccount(name)
-                    if (created) setShowNewAccount(false)
-                    return created
-                  }}
-                  createLabel="Hesap ekle"
-                  emptyHint="Adını yazıp «Yeni ekle»ye basın"
-                />
-              </div>
-            ) : null}
-          </section>
-        )}
-
-        {isTransfer && !amountKeyboard && !loading && (
-          <section>
-            <SectionTitle>Hangi hesaba</SectionTitle>
-            {accounts.length < 2 ? (
-              <div className="mx-4 rounded-2xl bg-card px-4 py-5 text-center text-[0.86rem] text-muted-foreground">
-                Transfer için en az iki hesap gerekir.
-              </div>
-            ) : (
-              <ListGroup className="mx-4">{accountRows(targetId, setTargetId, accountId)}</ListGroup>
-            )}
-          </section>
-        )}
-
+        {/* Gider kategorisi tutarın hemen altında: hesap listesinin altında ekran dışında kalıp
+            seçilmediği fark edilmiyordu, Kaydet de sebepsiz pasif görünüyordu. */}
         {isExpense && !amountKeyboard && (
           <section className="flex flex-col gap-3 px-4">
             <BossMSearchCreate
@@ -381,6 +335,67 @@ export default function BossMHareketPage() {
           </section>
         )}
 
+        {/* Hesap — klavye açıkken gizli */}
+        {!amountKeyboard && (
+          <section>
+            <SectionTitle
+              action={
+                <button
+                  type="button"
+                  onClick={() => setShowNewAccount((v) => !v)}
+                  className="!min-h-0 text-[0.8rem] font-semibold text-primary"
+                >
+                  {showNewAccount ? 'Vazgeç' : 'Hesap ekle'}
+                </button>
+              }
+            >
+              {isTransfer ? 'Hangi hesaptan' : 'Hesap'}
+            </SectionTitle>
+            {loading ? (
+              <div className="mx-4 h-28 rounded-2xl boss-skeleton" />
+            ) : accounts.length === 0 ? (
+              <div className="mx-4 rounded-2xl bg-card px-4 py-5 text-center text-[0.86rem] text-muted-foreground">
+                Henüz hesap yok. Sağ üstten «Hesap ekle»ye basın.
+              </div>
+            ) : (
+              <ListGroup className="mx-4">{accountRows(accountId, setAccountId)}</ListGroup>
+            )}
+            {showNewAccount ? (
+              <div className="mt-3 px-4">
+                <BossMSearchCreate
+                  items={accounts.map((a) => ({ id: a.id, label: a.name }))}
+                  valueId=""
+                  placeholder={addingAccount ? 'Ekleniyor…' : 'Yeni hesap adı'}
+                  onSelect={(item) => {
+                    setAccountId(item.id)
+                    setShowNewAccount(false)
+                  }}
+                  onCreate={async (name) => {
+                    const created = await handleAddAccount(name)
+                    if (created) setShowNewAccount(false)
+                    return created
+                  }}
+                  createLabel="Hesap ekle"
+                  emptyHint="Adını yazıp «Yeni ekle»ye basın"
+                />
+              </div>
+            ) : null}
+          </section>
+        )}
+
+        {isTransfer && !amountKeyboard && !loading && (
+          <section>
+            <SectionTitle>Hangi hesaba</SectionTitle>
+            {accounts.length < 2 ? (
+              <div className="mx-4 rounded-2xl bg-card px-4 py-5 text-center text-[0.86rem] text-muted-foreground">
+                Transfer için en az iki hesap gerekir.
+              </div>
+            ) : (
+              <ListGroup className="mx-4">{accountRows(targetId, setTargetId, accountId)}</ListGroup>
+            )}
+          </section>
+        )}
+
         {!amountKeyboard && (
           <section className="px-4">
             <label htmlFor="hareket-not" className="boss-eyebrow mb-1.5 block px-1">
@@ -405,6 +420,11 @@ export default function BossMHareketPage() {
       </div>
 
       <div className={cn('bg-background/90 px-4 pt-2.5 backdrop-blur-xl', keyboardOpen ? 'pb-3' : 'pb-5')}>
+        {saveBlocker && !saved && !saving ? (
+          <p className="mb-2 px-1 text-center text-[0.8rem] text-muted-foreground" role="status">
+            {saveBlocker}
+          </p>
+        ) : null}
         <button
           type="button"
           onClick={() => void handleSave()}
