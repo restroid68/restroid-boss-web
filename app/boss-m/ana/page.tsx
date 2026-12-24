@@ -164,7 +164,7 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
   })
 
   /* Android ana ekran widget'ı: bugünün net satışı, veri her yenilendiğinde bir kez gönderilir. */
-  const widgetNet = data.dayDigest?.hasActivity ? data.dayDigest.net : undefined
+  const widgetNet = data.dayDigest?.net
   useEffect(() => {
     if (!isToday || loading || !updatedAt || typeof widgetNet !== 'number' || !nativeCan('widgetData')) return
     const at = new Date(updatedAt)
