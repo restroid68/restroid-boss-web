@@ -249,7 +249,7 @@ function BriefBody({ brief, onOpenDay }: { brief: MorningBrief; onOpenDay: () =>
 export function MorningBriefView({ day }: { day?: string }) {
   const router = useRouter()
   const load = useCallback(() => fetchMorningBrief(day), [day])
-  const { data, loading, reloadSoft } = useBossLoad(load, LOADING, {
+  const { data, loading, error, reloadSoft } = useBossLoad(load, LOADING, {
     cacheKey: MORNING_BRIEF_CACHE_KEY(day ?? ''),
     ttlMs: 10 * 60_000,
   })
@@ -284,11 +284,16 @@ export function MorningBriefView({ day }: { day?: string }) {
       </>
     )
   }
-  if (data.state === 'error') {
+  // Yükleme hatası: elde gösterilecek özet yoksa hata + yeniden dene (eldeki son özet varsa o kalır).
+  if (data.state === 'error' || (error && data.state !== 'ok')) {
     return (
       <>
         {nav}
-        <TanimError message={data.message} onRetry={() => void reloadSoft()} className="mx-4" />
+        <TanimError
+          message={data.state === 'error' ? data.message : String(error || 'Özet yüklenemedi.')}
+          onRetry={() => void reloadSoft()}
+          className="mx-4"
+        />
       </>
     )
   }

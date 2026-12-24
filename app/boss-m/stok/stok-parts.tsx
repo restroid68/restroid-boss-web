@@ -114,7 +114,8 @@ function MinStockEditor({ item, onSaved }: { item: StokItem; onSaved: (min: numb
   const [error, setError] = useState<string | null>(null)
 
   async function save() {
-    const value = draft.trim() === '' ? 0 : parseMoneyTR(draft)
+    // Miktar: nokta binlik ayracıdır («1.500» = 1500), virgül ondalık. Para ayrıştırıcısı 1.500'ü 1,5 okur.
+    const value = draft.trim() === '' ? 0 : Number(draft.trim().replace(/\s/g, '').replace(/\./g, '').replace(',', '.'))
     if (!Number.isFinite(value) || value < 0) {
       setError('Geçerli bir miktar girin.')
       return

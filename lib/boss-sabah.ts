@@ -2,7 +2,7 @@
  * Sabah özeti — bulutun her sabah ürettiği dünün özeti ve olağan dışı durumlar (`/api/boss/morning-brief`).
  * Sayılar sunucuda kapanan satışlardan ve puantajdan hesaplanır; burada yalnız okunur.
  */
-import { bossFetch } from '@/lib/boss-api'
+import { bossFetch, bossLoadError } from '@/lib/boss-api'
 import { isBossYmd } from '@/lib/boss-wall-clock'
 
 type Rec = Record<string, unknown>
@@ -94,7 +94,9 @@ export async function fetchMorningBrief(day?: string): Promise<MorningBriefResul
     query: day && isBossYmd(day) ? { day } : undefined,
   })
   if (res.status === 404) return { state: 'none' }
-  if (!res.ok) return { state: 'error', message: res.error || 'Özet yüklenemedi.' }
+  // Hata veri olarak dönerse ön belleğe «taze» diye yazılır ve «Tekrar dene» 10 dakika boyunca aynı
+  // hatayı gösterir; fırlatılınca ön belleğe girmez, son iyi veri korunur.
+  if (!res.ok) throw bossLoadError(res, 'Özet yüklenemedi.')
   const brief = mapBrief(res.data)
   return brief ? { state: 'ok', brief } : { state: 'none' }
 }

@@ -11,8 +11,11 @@ import { onNativeCacheClear } from '@/lib/boss-bridge'
 import { bossCacheScope } from '@/lib/boss-page-cache'
 import type { BossAiAskApiAnalysis, BossAiAskApiChart } from '@/lib/boss-p0-data'
 
-/** `lib/boss-page-cache.ts` içindeki kalıcı ön ek (L3) + asistan alt anahtarı. */
-const HISTORY_PREFIX = 'restroid_boss_pcache2_persist:ai-sohbet:'
+/**
+ * Sayfa ön belleğinin ön ekinden AYRI tutulur: o ön ek şube değişince ve depolama dolunca topluca
+ * silinir; sohbet geçmişi işletme + şube başına kalmalıdır.
+ */
+const HISTORY_PREFIX = 'restroid_boss_ai_history:'
 export const BOSS_AI_HISTORY_MAX = 50
 const MAX_CHARS = 300_000
 
