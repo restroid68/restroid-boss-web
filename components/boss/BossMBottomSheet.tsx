@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { useBossKeyboard } from '@/hooks/use-boss-keyboard'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -16,7 +17,47 @@ type Props = {
   compact?: boolean
 }
 
+/** Klavye kapalıyken görülen en büyük pencere yüksekliği: uygulama pencereyi küçültüyor mu anlamak için. */
+let tallestViewport = 0
+
+type KeyboardFit =
+  | { mode: 'none' }
+  /** Klavye yüksekliği ölçülebiliyor: pencere klavyenin hemen üstüne kaldırılır. */
+  | { mode: 'lift'; bottom: number }
+  /** Ölçülemiyor (uygulama içi tarayıcı klavyeyi bildirmiyor): pencere ekranın üst yarısına alınır. */
+  | { mode: 'top'; maxHeight: number }
+
+function useSheetKeyboardFit(open: boolean): KeyboardFit {
+  const { keyboardOpen, keyboardInset } = useBossKeyboard()
+  const [fit, setFit] = useState<KeyboardFit>({ mode: 'none' })
+
+  useEffect(() => {
+    if (!open) return
+    const measure = () => {
+      const h = window.innerHeight
+      if (!keyboardOpen) {
+        tallestViewport = Math.max(tallestViewport, h)
+        setFit({ mode: 'none' })
+        return
+      }
+      const vv = window.visualViewport
+      const hidden = vv ? Math.max(0, h - vv.height - vv.offsetTop) : 0
+      if (hidden > 60) setFit({ mode: 'lift', bottom: Math.round(hidden) })
+      else if (tallestViewport > 0 && h < tallestViewport - 100) setFit({ mode: 'none' })
+      else setFit({ mode: 'top', maxHeight: Math.round(h * 0.5) })
+    }
+    measure()
+    // Klavye animasyonu bitince bir kez daha ölç (tek seferlik; döngü değil).
+    const t = window.setTimeout(measure, 350)
+    return () => window.clearTimeout(t)
+  }, [open, keyboardOpen, keyboardInset])
+
+  return open ? fit : { mode: 'none' }
+}
+
 export function BossMBottomSheet({ open, title, subtitle, onClose, children, footer, compact }: Props) {
+  const fit = useSheetKeyboardFit(open)
+
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -31,7 +72,11 @@ export function BossMBottomSheet({ open, title, subtitle, onClose, children, foo
 
   return createPortal(
     <div
-      className="boss-over-native-nav boss-fade-enter boss-scrim flex flex-col justify-end"
+      className={cn(
+        'boss-over-native-nav boss-fade-enter boss-scrim flex flex-col',
+        fit.mode === 'top' ? 'justify-start px-2 pt-[max(env(safe-area-inset-top),0.5rem)]' : 'justify-end',
+      )}
+      style={fit.mode === 'lift' ? { bottom: fit.bottom } : undefined}
       onClick={onClose}
     >
       <div
@@ -39,9 +84,11 @@ export function BossMBottomSheet({ open, title, subtitle, onClose, children, foo
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'boss-sheet-enter flex flex-col rounded-t-[1.6rem] bg-background shadow-[var(--boss-shadow-float)]',
-          compact ? 'max-h-[55vh]' : 'min-h-[52vh] max-h-[86vh]',
+          'boss-sheet-enter flex flex-col bg-background shadow-[var(--boss-shadow-float)]',
+          fit.mode === 'top' ? 'rounded-[1.6rem]' : 'rounded-t-[1.6rem]',
+          fit.mode === 'none' ? (compact ? 'max-h-[55vh]' : 'min-h-[52vh] max-h-[86vh]') : 'max-h-full',
         )}
+        style={fit.mode === 'top' ? { maxHeight: fit.maxHeight } : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 flex-col px-4 pt-2 pb-3">

@@ -72,6 +72,24 @@ export function sanitizeMoneyTyping(raw: string): string {
   return s
 }
 
+/**
+ * Binlik ayraçlı gösterilen alandan gelen metni ham yazıma çevirir.
+ * Alandaki noktalar binlik ayracıdır ("7.500" + "0" → "75000"); sanitizeMoneyTyping onları
+ * ondalık sanıp "7,50" yapıyordu. Yalnız kullanıcının az önce yazdığı fazladan nokta
+ * (klavyesinde virgül olmayanlar için) ondalık ayracı sayılır.
+ */
+export function moneyTypingFromGroupedInput(next: string, prevDisplay: string): string {
+  let s = next.replace(/[^\d.,]/g, '')
+  if (!s.includes(',')) {
+    const dots = (t: string) => t.split('.').length - 1
+    if (dots(s) > dots(prevDisplay)) {
+      const i = s.lastIndexOf('.')
+      s = `${s.slice(0, i)},${s.slice(i + 1)}`
+    }
+  }
+  return sanitizeMoneyTyping(s.replace(/\./g, ''))
+}
+
 /** Yazım metnini binlik ayraçlı gösterim (sağdan) */
 export function formatMoneyTypingDisplay(raw: string): string {
   if (!raw) return ''

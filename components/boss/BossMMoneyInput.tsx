@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   formatMoneyTypingDisplay,
+  moneyTypingFromGroupedInput,
   parseMoneyTR,
-  sanitizeMoneyTyping,
 } from '@/lib/boss-money'
 import { cn } from '@/lib/utils'
 
@@ -66,7 +66,7 @@ export function BossMMoneyInput({
         disabled={disabled}
         placeholder={placeholder}
         value={display}
-        onChange={(e) => onChange(sanitizeMoneyTyping(e.target.value))}
+        onChange={(e) => onChange(moneyTypingFromGroupedInput(e.target.value, display))}
         onFocus={(e) => {
           setFocused(true)
           // currentTarget olay bitince boşalır; öğeyi şimdi al, yoksa bir sonraki karede hata verir.
