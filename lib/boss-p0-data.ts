@@ -1,6 +1,4 @@
 import {
-  ANA_KPIS,
-  type KpiMetric,
   type ChannelCard,
   type AlertRow,
   type PaymentSlice,
@@ -14,14 +12,16 @@ import {
   bossFetch,
   fetchSalesAnalysisEndingAt,
   fetchSalesAnalysisForDay,
-  fetchSalesAnalysisTodayFull,
   formatMoneyTR,
   parseMoneyTR,
   todayYmd,
+  asBossLoadError,
+  bossLoadError,
 } from '@/lib/boss-api'
 import { liraTR } from '@/lib/boss-money'
 import { BOSS_TTL, withBossCache } from '@/lib/boss-page-cache'
-import { formatBossDateTime, formatBossDayChip, bossTodayYmd, isBossYmd } from '@/lib/boss-wall-clock'
+import { addDaysYmd, formatBossDateTime, formatBossDayChip, bossTodayYmd, isBossYmd } from '@/lib/boss-wall-clock'
+import { meaningfulDeltaPct } from '@/lib/boss-ozet-data'
 import { buildAnaDayDigest, emptyAnaDayDigest, type AnaDayDigest } from '@/lib/boss-day-digest'
 import { readNativeSession, type BossNativeSession } from '@/lib/boss-bridge'
 import {
@@ -119,7 +119,8 @@ export type AnaDashboardData = {
   /** Seçili iş gününün özeti (panel «Günün özeti» ile aynı hesap). */
   dayDigest: AnaDayDigest
   ownerBrief: AnaOwnerBrief
-  kpis: KpiMetric[]
+  /** Geçen haftanın aynı gününe göre net satış değişimi (%); kıyas anlamlı değilse null. */
+  weekAgoDeltaPct?: number | null
   revenueTrend: AnaRevenuePoint[]
   channelShares: AnaChannelShare[]
   platforms: AnaPlatformRow[]
@@ -194,11 +195,6 @@ const DOW_SHORT: Record<string, string> = {
   Pazar: 'Paz',
 }
 
-function pctDelta(today: number, yesterday: number): number {
-  if (!Number.isFinite(today) || !Number.isFinite(yesterday) || yesterday <= 0.0005) return 0
-  return Math.round(((today - yesterday) / yesterday) * 1000) / 10
-}
-
 function nameInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase() || '?'
@@ -226,17 +222,6 @@ function mapWeeklyTrend(weekly: unknown): AnaRevenuePoint[] {
       return { day, ciro: num(row.net ?? row.ciro ?? row.amount) }
     })
     .filter((x): x is AnaRevenuePoint => x != null)
-}
-
-function ticketCountFromDaySummary(daySummary: Record<string, unknown> | null, guests: number): number {
-  const types = Array.isArray(daySummary?.serviceTypes) ? daySummary!.serviceTypes : []
-  let fromTypes = 0
-  for (const raw of types) {
-    const row = asMap(raw)
-    if (row) fromTypes += num(row.orderCount ?? row.orders ?? row.count)
-  }
-  if (fromTypes > 0) return Math.round(fromTypes)
-  return Math.max(0, Math.round(guests))
 }
 
 function mapChannelShares(
@@ -479,7 +464,6 @@ function emptyAna(session: BossNativeSession | null, source: 'api' | 'mock'): An
     restaurantName: session?.restaurantName || 'Restroid',
     dayDigest: emptyAnaDayDigest(),
     ownerBrief: emptyOwnerBrief(),
-    kpis: ANA_KPIS.map((k) => ({ ...k })),
     revenueTrend: [],
     channelShares,
     platforms: [],
@@ -555,6 +539,7 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
     const [
       sales,
       week,
+      weekAgo,
       onlinePending,
       qrPending,
       active,
@@ -566,6 +551,8 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
     ] = await Promise.all([
       fetchSalesAnalysisForDay(selectedDay),
       fetchSalesAnalysisEndingAt(selectedDay, 7),
+      // Geçen haftanın aynı günü — yalnız kıyas için; alınamazsa kıyas gösterilmez.
+      fetchSalesAnalysisForDay(addDaysYmd(selectedDay, -7)),
       isToday
         ? withBossCache(
             'api:online-pending-count',
@@ -635,24 +622,20 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
       ),
     ])
 
+    if (!sales.ok) throw bossLoadError(sales, 'Satış verisi alınamadı.')
     const base = emptyAna(session, 'api')
     const d = sales.ok ? sales.data : null
     const summary = asMap(d?.summary) ?? {}
     const daySummary = asMap(d?.daySummary)
-    const ciro = num(
-      summary.netSales ?? summary.closedNetSales ?? summary.totalRevenue ?? summary.revenue,
-    )
-    const closed = num(summary.closedNetSales)
-    const openAmt = num(summary.openAccount ?? summary.openOrdersTotal ?? summary.openAmount)
-    const guests = num(summary.guestCount ?? summary.guests)
-    const tickets = ticketCountFromDaySummary(daySummary, guests)
-    const basketBase = closed > 0.0005 ? closed : Math.max(0, ciro - openAmt)
-    const basket = tickets > 0 ? basketBase / tickets : 0
 
     const trend = mapWeeklyTrend(asMap(week.data)?.weekly)
-    const todayNet = trend.length ? trend[trend.length - 1]!.ciro : ciro
     const yesterdayNet = trend.length >= 2 ? trend[trend.length - 2]!.ciro : 0
-    const ciroDelta = pctDelta(todayNet || ciro, yesterdayNet)
+    const weekAgoTrend = mapWeeklyTrend(asMap(weekAgo.data)?.weekly)
+    const weekAgoNet = !weekAgo.ok
+      ? null
+      : weekAgoTrend.length
+        ? weekAgoTrend[weekAgoTrend.length - 1]!.ciro
+        : num(asMap(weekAgo.data?.summary)?.closedNetSales)
 
     const activeItems = Array.isArray(active.data?.rows)
       ? active.data!.rows!
@@ -802,46 +785,6 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
             : null,
     }
     const wasteAmt = dayNums.waste
-    const cancelAmt = dayNums.cancel
-    const kpis: KpiMetric[] = [
-      {
-        label: 'Günlük Ciro',
-        value: formatMoneyTR(ciro),
-        delta: ciroDelta,
-        unit: '₺',
-        description: dayChip,
-      },
-      {
-        label: 'Sipariş / Fiş',
-        value: formatMoneyTR(tickets),
-        delta: 0,
-        unit: '',
-        description: isToday ? 'Bugün kapanan' : `${dayChip} kapanan`,
-      },
-      {
-        label: 'Ortalama Sepet',
-        value: formatMoneyTR(basket),
-        delta: 0,
-        unit: '₺',
-        description: 'Fiş başına',
-      },
-      isToday
-        ? {
-            label: 'Canlı Sipariş',
-            value: String(Math.max(0, Math.round(liveOrders))),
-            delta: 0,
-            unit: '',
-            description: 'Şu an açık',
-            neutral: true,
-          }
-        : {
-            label: 'Zayi / İptal',
-            value: formatMoneyTR(wasteAmt + cancelAmt),
-            delta: 0,
-            unit: '₺',
-            description: dayChip,
-          },
-    ]
 
     const notifyItems = Array.isArray(logs.data?.items) ? logs.data!.items! : []
     const alerts: AlertRow[] = notifyItems.slice(0, 5).map((raw, i) => mapNotificationToAlertRow(raw, i))
@@ -902,7 +845,7 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
       ...base,
       dayDigest,
       ownerBrief,
-      kpis,
+      weekAgoDeltaPct: dayDigest.hasActivity ? meaningfulDeltaPct(dayDigest.net, weekAgoNet) : null,
       revenueTrend: trend,
       channelShares,
       platforms,
@@ -919,12 +862,12 @@ export async function loadAnaDashboard(day = todayYmd()): Promise<AnaDashboardDa
       },
       source: 'api',
     }
-  } catch {
-    return emptyAna(session, 'api')
+  } catch (e) {
+    throw asBossLoadError(e)
   }
 }
 
-export async function loadFinansDashboard(): Promise<FinansDashboardData> {
+export async function loadFinansDashboard(dayArg = todayYmd()): Promise<FinansDashboardData> {
   const session = readNativeSession()
   const emptyFinans: FinansDashboardData = {
     paymentMix: [],
@@ -943,11 +886,14 @@ export async function loadFinansDashboard(): Promise<FinansDashboardData> {
   if (!session?.token) return emptyFinans
 
   try {
-  const day = todayYmd()
+  const today = todayYmd()
+  const day = isBossYmd(dayArg) ? dayArg : today
+  // Kutucuk alt yazısı: «bugün» / «dün» / «12 Ara».
+  const dayText = formatBossDayChip(day, today).toLocaleLowerCase('tr-TR')
   const [sales, tx, shifts] = await Promise.all([
-    fetchSalesAnalysisTodayFull(),
+    fetchSalesAnalysisForDay(day),
     withBossCache(
-      'api:accounting-tx:today:40',
+      `api:accounting-tx:${day}:40`,
       BOSS_TTL.kpi,
       () =>
         bossFetch<{ items?: unknown[]; transactions?: unknown[] }>(
@@ -961,7 +907,7 @@ export async function loadFinansDashboard(): Promise<FinansDashboardData> {
     }),
   ])
 
-  if (!sales.ok && !tx.ok && !shifts.ok) return { ...emptyFinans, source: 'api' }
+  if (!sales.ok && !tx.ok && !shifts.ok) throw bossLoadError(sales, 'Finans verisi alınamadı.')
 
   const summary = asMap(sales.data?.summary) ?? {}
   const ciro = num(summary.netSales ?? summary.closedNetSales ?? summary.totalRevenue)
@@ -1015,26 +961,26 @@ export async function loadFinansDashboard(): Promise<FinansDashboardData> {
       {
         label: 'Açık Hesaplar',
         value: liraTR(num(summary.openAccount ?? summary.openOrdersTotal)),
-        sub: 'bugün',
+        sub: dayText,
         variant: 'warning',
       },
       {
         label: 'Giderler',
         value: liraTR(num(summary.expenses)),
-        sub: 'bugün',
+        sub: dayText,
         variant: 'danger',
       },
       {
         label: 'Tahsilatlar',
         // Gerçek tahsilat; yoksa 0 — ciro ile doldurulmaz
         value: liraTR(paid),
-        sub: 'bugün',
+        sub: dayText,
         variant: 'success',
       },
       {
         label: 'Zayi / İptal',
         value: liraTR(num(summary.waste) + num(summary.cancellations)),
-        sub: 'bugün',
+        sub: dayText,
         variant: 'neutral',
       },
       {
@@ -1055,8 +1001,8 @@ export async function loadFinansDashboard(): Promise<FinansDashboardData> {
     movements,
     source: sales.ok || tx.ok || shifts.ok ? 'api' : 'mock',
   }
-  } catch {
-    return { ...emptyFinans, source: 'api' }
+  } catch (e) {
+    throw asBossLoadError(e)
   }
 }
 
@@ -1076,7 +1022,7 @@ export async function loadDenetimDashboard(day = todayYmd()): Promise<DenetimDas
         ),
       { isCacheable: (r) => r.ok },
     )
-    if (!inbox.ok) return { alerts: [], nextCursor: null, source: 'api' }
+    if (!inbox.ok) throw bossLoadError(inbox, 'Hareketler alınamadı.')
 
     const items = Array.isArray(inbox.data?.items) ? inbox.data!.items! : []
     return {
@@ -1084,8 +1030,8 @@ export async function loadDenetimDashboard(day = todayYmd()): Promise<DenetimDas
       nextCursor: typeof inbox.data?.nextCursor === 'string' ? inbox.data.nextCursor : null,
       source: 'api',
     }
-  } catch {
-    return { alerts: [], nextCursor: null, source: 'api' }
+  } catch (e) {
+    throw asBossLoadError(e)
   }
 }
 
@@ -1194,6 +1140,7 @@ export async function loadAnaFinanceSheet(
         ),
       { isCacheable: (r) => r.ok },
     )
+    if (!tx.ok) throw bossLoadError(tx, 'Hareketler alınamadı.')
     const items = txList(tx.data)
     const filtered = items.filter((raw) => {
       const row = asMap(raw) ?? {}
@@ -1208,8 +1155,8 @@ export async function loadAnaFinanceSheet(
       lines: filtered.map(mapTxToSheetLine),
       source: tx.ok ? 'api' : 'mock',
     }
-  } catch {
-    return { kind, lines: [], source: 'api' }
+  } catch (e) {
+    throw asBossLoadError(e)
   }
 }
 
@@ -1251,12 +1198,12 @@ export async function loadKasaLedger(accountId: string): Promise<LedgerEntry[]> 
         ),
       { isCacheable: (r) => r.ok },
     )
-    if (!tx.ok) return []
+    if (!tx.ok) throw bossLoadError(tx, 'Hesap hareketleri alınamadı.')
     return txList(tx.data)
       .filter((raw) => txRowAccountId(raw) === id)
       .map((raw, i) => mapAccountingTxToLedger(raw, i))
-  } catch {
-    return []
+  } catch (e) {
+    throw asBossLoadError(e)
   }
 }
 
@@ -1272,6 +1219,8 @@ export async function loadKasaDashboard(): Promise<KasaDashboardData> {
       () => bossFetch<Record<string, unknown>>('/api/accounting/meta'),
       { persist: true, isCacheable: (r) => r.ok },
     )
+
+    if (!meta.ok) throw bossLoadError(meta, 'Hesaplar alınamadı.')
 
     const accountsRaw =
       (Array.isArray(meta.data?.accounts) && meta.data!.accounts) ||
@@ -1298,8 +1247,8 @@ export async function loadKasaDashboard(): Promise<KasaDashboardData> {
     })
 
     return { accounts, source: 'api' }
-  } catch {
-    return { accounts: [], source: 'api' }
+  } catch (e) {
+    throw asBossLoadError(e)
   }
 }
 

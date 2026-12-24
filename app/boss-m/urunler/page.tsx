@@ -30,6 +30,8 @@ export default function BossMUrunlerPage() {
     setStatusOverrides({})
   }, [products])
 
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [onlyDepleted, setOnlyDepleted] = useState(false)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('Tümü')
 
@@ -40,7 +42,17 @@ export default function BossMUrunlerPage() {
       ...prev,
       [product.id]: depleted ? 'tukendi' : 'normal',
     }))
-    void patchProductStockStatus(product.id, product.sku, !depleted)
+    setSaveError(null)
+    void patchProductStockStatus(product.id, product.sku, !depleted).then((res) => {
+      if (res.ok) return
+      // Kaydedilemedi: düğme eski hâline döner, neden yazılır.
+      setStatusOverrides((prev) => {
+        const next = { ...prev }
+        delete next[product.id]
+        return next
+      })
+      setSaveError(`${product.name}: ${res.error || 'Kaydedilemedi. Tekrar deneyin.'}`)
+    })
   }
 
   const filtered = useMemo(() => {
@@ -48,9 +60,10 @@ export default function BossMUrunlerPage() {
     return products.filter((p) => {
       const matchCat = category === 'Tümü' || p.category === category
       const matchQ = !needle || foldSearch(p.name).includes(needle)
-      return matchCat && matchQ
+      const matchStatus = !onlyDepleted || (statusOverrides[p.id] ?? p.status) === 'tukendi'
+      return matchCat && matchQ && matchStatus
     })
-  }, [products, category, query])
+  }, [products, category, query, onlyDepleted, statusOverrides])
 
   const emptyCount = products.filter((p) => statusOf(p) === 'tukendi').length
 
@@ -96,6 +109,25 @@ export default function BossMUrunlerPage() {
           onChange={setCategory}
           options={productCategories.map((c) => ({ id: c, label: c }))}
         />
+      ) : null}
+
+      {emptyCount > 0 || onlyDepleted ? (
+        <button
+          type="button"
+          onClick={() => setOnlyDepleted((v) => !v)}
+          aria-pressed={onlyDepleted}
+          className={`mx-4 self-start rounded-full px-3.5 py-1.5 text-[0.8rem] font-semibold ${
+            onlyDepleted ? 'bg-danger text-danger-foreground' : 'bg-danger/10 text-danger'
+          }`}
+        >
+          {onlyDepleted ? 'Bütün ürünleri göster' : `Yalnız tükenenler (${emptyCount})`}
+        </button>
+      ) : null}
+
+      {saveError ? (
+        <p role="alert" className="mx-4 rounded-xl bg-danger/10 px-3.5 py-2.5 text-[0.82rem] font-medium text-danger">
+          {saveError}
+        </p>
       ) : null}
 
       {loading ? (

@@ -28,7 +28,8 @@ function authHeaders(): HeadersInit {
     headers.Authorization = `Bearer ${session.token}`
   }
   if (session?.branchCode) {
-    headers['x-restroid-branch-code'] = session.branchCode
+    // Bulut yüzde kodlu bekler; Ş/İ gibi harfli şube kodu ham hâliyle başlığa yazılamaz.
+    headers['x-restroid-branch-code'] = encodeURIComponent(session.branchCode)
   }
   return headers
 }
@@ -62,7 +63,8 @@ function errorFromCatch(e: unknown): string {
 
 /** Kullanıcıya teknik durum kodu gösterilmez. */
 function friendlyHttpError(status: number): string {
-  if (status === 401 || status === 403) return 'Oturum süresi dolmuş olabilir. Çıkış yapıp tekrar giriş yapın.'
+  if (status === 401) return 'Oturum süresi dolmuş olabilir. Çıkış yapıp tekrar giriş yapın.'
+  if (status === 403) return 'Bu bölümü görme yetkiniz yok.'
   if (status === 404) return 'Bu bilgi şu an alınamıyor.'
   if (status >= 500) return 'Sunucuya şu an ulaşılamıyor. Biraz sonra tekrar deneyin.'
   return 'İşlem tamamlanamadı. Tekrar deneyin.'
@@ -132,6 +134,41 @@ export async function bossFetch<T = unknown>(
       error: errorFromCatch(e),
     }
   }
+}
+
+/**
+ * Sayfa yükleyicileri başarısız isteği «boş veri» diye döndürmez; bunu fırlatır.
+ * `useBossLoad` yakalar: son iyi veri ekranda kalır, kullanıcı hata şeridini görür.
+ */
+export class BossLoadError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'BossLoadError'
+    this.status = status
+  }
+}
+
+export function bossLoadError(
+  res: Pick<BossApiResult, 'status' | 'error'>,
+  fallback = 'Veriler alınamadı. Tekrar deneyin.',
+): BossLoadError {
+  if (res.status === 0) {
+    const timedOut = /zaman aşımı/i.test(res.error ?? '')
+    return new BossLoadError(
+      timedOut
+        ? 'İstek zaman aşımına uğradı. Tekrar deneyin.'
+        : 'Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.',
+      0,
+    )
+  }
+  return new BossLoadError(res.error?.trim() || fallback, res.status)
+}
+
+/** Yakalanan bilinmeyen hatayı kullanıcıya gösterilebilir yükleme hatasına çevirir. */
+export function asBossLoadError(e: unknown): BossLoadError {
+  if (e instanceof BossLoadError) return e
+  return new BossLoadError('Veriler alınamadı. Tekrar deneyin.', 0)
 }
 
 export function todayYmd(): string {

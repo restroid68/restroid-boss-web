@@ -18,6 +18,7 @@ import {
   Flame,
   FolderTree,
   Gift,
+  GitCompareArrows,
   LayoutGrid,
   LogOut,
   Palette,
@@ -43,10 +44,18 @@ import {
 import { BossMBottomSheet } from '@/components/boss/BossMBottomSheet'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
+import { BossBranchSwitchSheet } from '@/components/boss/sube/BossBranchSwitchSheet'
 import { ListGroup, ListRow, SectionTitle, type BossTone } from '@/components/boss/ui'
 import { useNativeIos } from '@/hooks/use-native-ios'
 import { onNativeSession, postToNative, readNativeSession, type BossNativeSession } from '@/lib/boss-bridge'
 import { useBossLoad } from '@/hooks/use-boss-load'
+import {
+  BOSS_BRANCHES_CACHE_KEY,
+  BOSS_BRANCHES_FALLBACK,
+  loadBossBranches,
+  markCurrentBranch,
+} from '@/lib/boss-branches'
+import { useBossPermissions } from '@/lib/boss-permissions'
 import {
   BOSS_REPORT_AREA_LABEL,
   bossReportHint,
@@ -81,6 +90,21 @@ function reservationItem(status: ReservationModuleStatus): Item {
     tone: status.pendingCount > 0 ? 'warn' : 'primary',
     keywords: 'rezervasyon masa ayırma misafir onay kapora randevu',
   }
+}
+
+/** Şube karşılaştırması yalnız birden çok şubesi olan kullanıcıda, menünün en üstünde. */
+const BRANCHES_GROUP: Group = {
+  title: 'Şubeler',
+  items: [
+    {
+      href: '/boss-m/subeler',
+      label: 'Şubeler',
+      hint: 'Şubelerin satışını yan yana karşılaştırın',
+      icon: GitCompareArrows,
+      tone: 'primary',
+      keywords: 'şube karşılaştırma toplam ciro sıralama',
+    },
+  ],
 }
 
 /** Menüde doğrudan duran raporlar; kalanı "Tüm raporlar"da ve aramada. */
@@ -138,6 +162,7 @@ const GROUPS: Group[] = [
     title: 'Satış',
     items: [
       { href: '/boss-m/sabah', label: 'Sabah özeti', hint: 'Dünün satışı ve dikkat isteyen durumlar', icon: Sunrise, tone: 'primary' },
+      { href: '/boss-m/masalar', label: 'Açık masalar', hint: 'Şu an açık adisyonlar ve tutarları', icon: UtensilsCrossed, tone: 'primary', keywords: 'masa adisyon açık hesap salon garson' },
       { href: '/boss-m/siparisler/online', label: 'Online siparişler', hint: 'Yemek platformlarından gelenler', icon: ShoppingBag, tone: 'warn' },
       { href: '/boss-m/siparisler/qr', label: 'QR siparişler', hint: 'Masadan QR ile verilenler', icon: QrCode, tone: 'info' },
       {
@@ -157,6 +182,7 @@ const GROUPS: Group[] = [
       { href: '/boss-m/sistem/kategoriler', label: 'Kategoriler', hint: 'Kategori ekle, sırala, aç/kapa', icon: FolderTree, tone: 'info' },
       { href: '/boss-m/urunler', label: 'Ürün satış durumu', hint: 'Tükenen ürünü satışa kapat / aç', icon: PackageSearch, tone: 'info' },
       { href: '/boss-m/stok', label: 'Stok', hint: 'Depo durumu ve stok değeri', icon: Boxes, tone: 'good' },
+      { href: '/boss-m/stok/liste', label: 'Stok listesi', hint: 'Bütün malzemeler ve eldeki miktarlar', icon: Boxes, tone: 'primary' },
       { href: '/boss-m/stok/kritik', label: 'Kritik stok', hint: 'Azalan ve biten malzemeler', icon: TriangleAlert, tone: 'warn' },
       { href: '/boss-m/stok/sayimlar', label: 'Sayımlar', hint: 'Envanter sayımları ve farklar', icon: ClipboardList, tone: 'info' },
       { href: '/boss-m/stok/transferler', label: 'Transferler', hint: 'Depolar arası mal hareketi', icon: ArrowLeftRight, tone: 'primary' },
@@ -183,7 +209,7 @@ const GROUPS: Group[] = [
   {
     title: 'Uygulama',
     items: [
-      { href: '/boss-m/sistem/tema', label: 'Görünüm', hint: 'Yazı boyutu ve vurgu rengi', icon: Palette, tone: 'primary' },
+      { href: '/boss-m/sistem/tema', label: 'Görünüm', hint: 'Açık / koyu görünüm, yazı boyutu ve vurgu rengi', icon: Palette, tone: 'primary' },
       { href: '/boss-m/sistem', label: 'Uygulama ayarları', hint: 'Bildirimler ve diğer tercihler', icon: SlidersHorizontal, tone: 'neutral' },
       { href: '/boss-m/lisanslar', label: 'Lisanslar', hint: 'Modül ve lisans durumu', icon: BadgeCheck, tone: 'good', hideOnIos: true },
     ],
@@ -201,6 +227,13 @@ export default function BossDahaPage() {
   const [session, setSession] = useState<BossNativeSession | null>(null)
   const [q, setQ] = useState('')
   const [confirmLogout, setConfirmLogout] = useState(false)
+  const [branchSheet, setBranchSheet] = useState(false)
+  // Yetkisi ya da modül lisansı olmayan satırlar gizlenir; bilgi alınamazsa menü olduğu gibi kalır.
+  const { canOpen, permissions, modules } = useBossPermissions()
+  const { data: branchList } = useBossLoad(loadBossBranches, BOSS_BRANCHES_FALLBACK, {
+    cacheKey: BOSS_BRANCHES_CACHE_KEY,
+    ttlMs: 300_000,
+  })
   // Raporlar sekmesiyle aynı önbellek: liste ikinci kez indirilmez.
   const { data: catalog } = useBossLoad(loadBossReportCatalog, EMPTY_CATALOG, {
     cacheKey: 'page:rapor-katalog-hub',
@@ -222,13 +255,24 @@ export default function BossDahaPage() {
     const menu = GROUPS.map((g) =>
       g.title === 'Satış' && reservation.active ? { ...g, items: [reservationItem(reservation), ...g.items] } : g,
     )
-    return [reportGroup(catalog, Boolean(needle)), ...menu].map((g) => ({
+    const top = branchList.multiBranch ? [BRANCHES_GROUP] : []
+    return [...top, reportGroup(catalog, Boolean(needle)), ...menu].map((g) => ({
       ...g,
       items: g.items.filter(
-        (i) => !(ios && i.hideOnIos) && (!needle || foldSearch(`${i.label} ${i.hint} ${g.title} ${i.keywords ?? ''}`).includes(needle)),
+        (i) =>
+          !(ios && i.hideOnIos) &&
+          canOpen(i.href) &&
+          (!needle || foldSearch(`${i.label} ${i.hint} ${g.title} ${i.keywords ?? ''}`).includes(needle)),
       ),
     })).filter((g) => g.items.length > 0)
-  }, [q, ios, catalog, reservation])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- canOpen her çizimde yeniden oluşur; girdileri permissions + modules
+  }, [q, ios, catalog, reservation, branchList.multiBranch, permissions, modules])
+
+  const branches = useMemo(
+    () => markCurrentBranch(branchList.branches, session?.branchCode),
+    [branchList.branches, session?.branchCode],
+  )
+  const currentBranch = branches.find((b) => b.isCurrent) ?? null
 
   const fullName = session?.fullName?.trim() || ''
   const restaurant = session?.restaurantName?.trim() || 'Restroid Boss'
@@ -278,6 +322,19 @@ export default function BossDahaPage() {
               onClick={() => postToNative({ type: 'switchRestaurant' })}
             />
           ) : null}
+          {branchList.multiBranch ? (
+            <ListRow
+              icon={Store}
+              iconTone={currentBranch ? 'neutral' : 'warn'}
+              title={currentBranch ? 'Şube değiştir' : 'Şube seçin'}
+              subtitle={
+                currentBranch
+                  ? `Şu an: ${currentBranch.name}`
+                  : 'Satış ve stok ekranları için bir şube seçmelisiniz'
+              }
+              onClick={() => setBranchSheet(true)}
+            />
+          ) : null}
         </ListGroup>
       ) : null}
 
@@ -307,6 +364,8 @@ export default function BossDahaPage() {
         </>
       ) : null}
 
+      <BossBranchSwitchSheet open={branchSheet} branches={branches} onClose={() => setBranchSheet(false)} />
+
       <BossMBottomSheet
         open={confirmLogout}
         title="Çıkış yapılsın mı?"
@@ -325,7 +384,7 @@ export default function BossDahaPage() {
             <button
               type="button"
               onClick={() => postToNative({ type: 'logout' })}
-              className="h-12 flex-1 rounded-full bg-danger text-[0.92rem] font-semibold text-white active:opacity-85"
+              className="h-12 flex-1 rounded-full bg-danger text-[0.92rem] font-semibold text-danger-foreground active:opacity-85"
             >
               Çıkış yap
             </button>

@@ -31,7 +31,7 @@ export function BossMBottomSheet({ open, title, subtitle, onClose, children, foo
 
   return createPortal(
     <div
-      className="boss-over-native-nav boss-fade-enter flex flex-col justify-end bg-[#0F1728]/45"
+      className="boss-over-native-nav boss-fade-enter boss-scrim flex flex-col justify-end"
       onClick={onClose}
     >
       <div

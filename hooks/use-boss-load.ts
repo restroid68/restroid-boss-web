@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { clearBossLoadError, reportBossLoadError } from '@/lib/boss-load-errors'
 import { onNativeSession, readNativeSession } from '@/lib/boss-bridge'
 import {
   bossCacheScope,
@@ -45,12 +46,23 @@ export function useBossLoad<T>(
   const fallbackRef = useRef(fallback)
   const scopeRef = useRef(bossCacheScope())
   const seqRef = useRef(0)
+  const errorId = useId()
   loaderRef.current = loader
   fallbackRef.current = fallback
 
   const run = useCallback(
     (mode: 'hard' | 'soft' = 'hard') => {
       const seq = ++seqRef.current
+      // İnternet yokken cihazdaki son veri korunur; boş sonuçla üzerine yazılmaz.
+      if (cacheKey && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        const kept = peekBossCache<T>(cacheKey)
+        if (kept) {
+          setData(kept.data)
+          setUpdatedAt(kept.fetchedAt)
+          setLoading(false)
+          return Promise.resolve(kept.data)
+        }
+      }
       if (mode === 'hard') setLoading(true)
       setRefreshing(true)
 
@@ -75,12 +87,21 @@ export function useBossLoad<T>(
           if (seq !== seqRef.current) return d
           setData(d)
           setError(null)
+          clearBossLoadError(errorId)
           setUpdatedAt(cacheKey ? (peekBossCache<T>(cacheKey)?.fetchedAt ?? Date.now()) : Date.now())
           return d
         })
         .catch((e) => {
           if (seq !== seqRef.current) return fallbackRef.current
-          setError(e instanceof Error ? e.message : 'Yükleme hatası')
+          const message = e instanceof Error && e.message ? e.message : 'Veriler alınamadı. Tekrar deneyin.'
+          setError(message)
+          reportBossLoadError(errorId, message)
+          // Son iyi veri varsa ekranda kalır; hata «kayıt yok» gibi görünmez.
+          const kept = cacheKey ? peekBossCache<T>(cacheKey) : null
+          if (kept) {
+            setData(kept.data)
+            return kept.data
+          }
           if (mode === 'hard') setData(fallbackRef.current)
           return fallbackRef.current
         })
@@ -90,8 +111,10 @@ export function useBossLoad<T>(
           setRefreshing(false)
         })
     },
-    [cacheKey, ttlMs, persist],
+    [cacheKey, ttlMs, persist, errorId],
   )
+
+  useEffect(() => () => clearBossLoadError(errorId), [errorId])
 
   useEffect(() => {
     let cancelled = false
@@ -174,8 +197,13 @@ export function useBossLoad<T>(
       if (prefix && !cacheKey.startsWith(prefix)) return
       void run('soft')
     }
+    const onOnline = () => void run('soft')
     window.addEventListener('boss-cache-invalidated', onInv)
-    return () => window.removeEventListener('boss-cache-invalidated', onInv)
+    window.addEventListener('online', onOnline)
+    return () => {
+      window.removeEventListener('boss-cache-invalidated', onInv)
+      window.removeEventListener('online', onOnline)
+    }
   }, [run, cacheKey])
 
   const reload = useCallback(() => run('hard'), [run])

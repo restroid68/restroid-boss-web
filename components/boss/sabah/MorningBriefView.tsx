@@ -1,14 +1,21 @@
 'use client'
 
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Ban,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
+  FileClock,
+  PackageX,
+  TrendingDown,
+  Wallet,
   Gift,
   LayoutDashboard,
   Percent,
+  Share2,
   Sparkles,
   Sunrise,
   Trash2,
@@ -22,6 +29,7 @@ import { Card, Delta, ListGroup, ListRow, Pill, SectionTitle, TONE_SOFT, type Bo
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { setBossSelectedDay } from '@/hooks/use-boss-selected-day'
 import { bossFetch } from '@/lib/boss-api'
+import { bossHaptic } from '@/lib/boss-haptic'
 import { liraTR } from '@/lib/boss-money'
 import { invalidateBossCache } from '@/lib/boss-page-cache'
 import {
@@ -31,7 +39,9 @@ import {
   type MorningBriefAnomaly,
   type MorningBriefResult,
 } from '@/lib/boss-sabah'
+import { addDaysYmd, bossTodayYmd, BOSS_DAY_LOOKBACK_DAYS, formatBossDayLong } from '@/lib/boss-wall-clock'
 import { cn } from '@/lib/utils'
+import { morningBriefShareText, shareOrCopy } from './share'
 
 const LOADING: MorningBriefResult = { state: 'none' }
 
@@ -39,6 +49,10 @@ const ANOMALY_ICON: Record<MorningBriefAnomaly['kind'], LucideIcon> = {
   cancel: Ban,
   discount: Percent,
   missing_clock_out: Clock3,
+  cash_variance: Wallet,
+  z_missing: FileClock,
+  stock_critical: PackageX,
+  sales_drop: TrendingDown,
 }
 
 function money(n: number): string {
@@ -72,7 +86,40 @@ function AnomalyCard({ anomaly }: { anomaly: MorningBriefAnomaly }) {
   )
 }
 
+/** ‹ 23 Aralık Çarşamba › — özetler arasında gün gün gezinme. Bugünün özeti ertesi sabah hazırlanır. */
+function BriefDayNav({ day, onGo }: { day: string; onGo: (ymd: string) => void }) {
+  const today = bossTodayYmd()
+  const max = addDaysYmd(today, -1)
+  const min = addDaysYmd(today, -BOSS_DAY_LOOKBACK_DAYS)
+  const step = (delta: number) => {
+    const next = addDaysYmd(day, delta)
+    if (next > max || next < min) return
+    bossHaptic('selection')
+    onGo(next)
+  }
+  const arrow =
+    'flex h-9 !min-h-9 w-9 !min-w-0 shrink-0 items-center justify-center rounded-full bg-card text-ink-soft shadow-[var(--boss-shadow-card)] active:bg-surface-2 disabled:opacity-35'
+  return (
+    <div className="flex items-center gap-2 px-4">
+      <button type="button" aria-label="Önceki günün özeti" className={arrow} disabled={day <= min} onClick={() => step(-1)}>
+        <ChevronLeft size={18} />
+      </button>
+      <p className="min-w-0 flex-1 truncate text-center text-[0.9rem] font-semibold text-foreground">{formatBossDayLong(day)}</p>
+      <button type="button" aria-label="Sonraki günün özeti" className={arrow} disabled={day >= max} onClick={() => step(1)}>
+        <ChevronRight size={18} />
+      </button>
+    </div>
+  )
+}
+
 function BriefBody({ brief, onOpenDay }: { brief: MorningBrief; onOpenDay: () => void }) {
+  const [shareNote, setShareNote] = useState<{ text: string; failed: boolean } | null>(null)
+  const share = async () => {
+    setShareNote(null)
+    const result = await shareOrCopy(morningBriefShareText(brief))
+    if (result === 'copied') setShareNote({ text: 'Özet panoya kopyalandı.', failed: false })
+    else if (result === 'failed') setShareNote({ text: 'Özet paylaşılamadı. Tekrar deneyin.', failed: true })
+  }
   const lossRows: Array<[string, LucideIcon, number, string]> = [
     ['İptal', Ban, brief.losses.cancel.amount, brief.losses.cancel.count ? `${brief.losses.cancel.count} adet` : ''],
     [
@@ -180,6 +227,19 @@ function BriefBody({ brief, onOpenDay }: { brief: MorningBrief; onOpenDay: () =>
             <LayoutDashboard size={17} /> Günün tamamını aç
           </span>
         </TanimButton>
+        <TanimButton tone="ghost" onClick={() => void share()}>
+          <span className="inline-flex items-center gap-2">
+            <Share2 size={17} /> Özeti paylaş
+          </span>
+        </TanimButton>
+        {shareNote ? (
+          <p
+            role={shareNote.failed ? 'alert' : 'status'}
+            className={cn('text-center text-[0.8rem]', shareNote.failed ? 'text-danger' : 'text-muted-foreground')}
+          >
+            {shareNote.text}
+          </p>
+        ) : null}
       </div>
     </>
   )
@@ -212,29 +272,53 @@ export function MorningBriefView({ day }: { day?: string }) {
     router.push('/boss-m/ana')
   }
 
-  if (loading) return <BossMSkeletonPage />
+  // Gezinme çubuğu: açık özetin günü; «en son» ekranında özet gelene kadar gün bilinmez.
+  const shownDay = data.state === 'ok' ? data.brief.dayKey : (day ?? null)
+  const nav = shownDay ? <BriefDayNav day={shownDay} onGo={(ymd) => router.replace(`/boss-m/sabah/${ymd}`)} /> : null
+
+  if (loading) {
+    return (
+      <>
+        {nav}
+        <BossMSkeletonPage />
+      </>
+    )
+  }
   if (data.state === 'error') {
-    return <TanimError message={data.message} onRetry={() => void reloadSoft()} className="mx-4" />
+    return (
+      <>
+        {nav}
+        <TanimError message={data.message} onRetry={() => void reloadSoft()} className="mx-4" />
+      </>
+    )
   }
   if (data.state === 'none') {
     return (
-      <BossMEmptyState
-        icon={Sunrise}
-        title={day ? 'Bu gün için sabah özeti yok' : 'Henüz sabah özeti yok'}
-        description={
-          day
-            ? 'O gün satış ve dikkat isteyen bir durum olmadıysa özet hazırlanmaz.'
-            : 'Özet her sabah, bir önceki günün satışları kapandıktan sonra hazırlanır.'
-        }
-        action={
-          day ? (
-            <TanimButton tone="ghost" onClick={() => openDay(day)}>
-              Günün özetini aç
-            </TanimButton>
-          ) : undefined
-        }
-      />
+      <>
+        {nav}
+        <BossMEmptyState
+          icon={Sunrise}
+          title={day ? 'Bu gün için özet yok' : 'Henüz sabah özeti yok'}
+          description={
+            day
+              ? 'O gün satış ve dikkat isteyen bir durum olmadıysa özet hazırlanmaz. Oklarla başka bir güne geçebilirsiniz.'
+              : 'Özet her sabah, bir önceki günün satışları kapandıktan sonra hazırlanır.'
+          }
+          action={
+            day ? (
+              <TanimButton tone="ghost" className="px-5" onClick={() => openDay(day)}>
+                Günün özetini aç
+              </TanimButton>
+            ) : undefined
+          }
+        />
+      </>
     )
   }
-  return <BriefBody brief={data.brief} onOpenDay={() => openDay(data.brief.dayKey)} />
+  return (
+    <>
+      {nav}
+      <BriefBody brief={data.brief} onOpenDay={() => openDay(data.brief.dayKey)} />
+    </>
+  )
 }

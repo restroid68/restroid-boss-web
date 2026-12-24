@@ -9,9 +9,8 @@ import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMRangeBar } from '@/components/boss/rapor/BossMRangeBar'
 import { SearchField, SummaryCards } from '@/components/boss/rapor/BossMReportParts'
 import { Bone, Card, ListGroup, ListRow, Pill, Segmented, UpdatedAt } from '@/components/boss/ui'
-import type { PersonelRow } from '@/lib/boss-mock'
 import { useBossLoad } from '@/hooks/use-boss-load'
-import { loadPersonelPage, type PersonelPageData } from '@/lib/boss-page-data'
+import { loadPersonelKadro, type BossPersonel, type PersonelKadroData } from '@/lib/boss-personel-data'
 import {
   bossReportHref,
   bossReportRunCacheKey,
@@ -26,6 +25,8 @@ import {
 } from '@/lib/boss-reports'
 import { liraTR } from '@/lib/boss-money'
 import { cn } from '@/lib/utils'
+import { PersonelCard } from './PersonelCard'
+import { OnShiftCard } from '@/components/boss/personel/OnShiftCard'
 
 function Avatar({ name, rank }: { name: string; rank?: number }) {
   const initials = name
@@ -52,7 +53,7 @@ function Avatar({ name, rank }: { name: string; rank?: number }) {
   )
 }
 
-const EMPTY_KADRO: PersonelPageData = { list: [], source: 'mock' }
+const EMPTY_KADRO: PersonelKadroData = { list: [], source: 'mock' }
 
 function ErrorBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
@@ -75,12 +76,13 @@ export default function BossMPersonelPage() {
   const [query, setQuery] = useState('')
   const [range, setRange] = useState<BossRange | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const [cardId, setCardId] = useState<string | null>(null)
 
   useEffect(() => {
     setRange(readStoredBossRange())
   }, [])
 
-  const kadro = useBossLoad(loadPersonelPage, EMPTY_KADRO, { cacheKey: 'page:personel-kadro' })
+  const kadro = useBossLoad(loadPersonelKadro, EMPTY_KADRO, { cacheKey: 'page:personel-kadro:v2' })
 
   const runInput = useMemo(
     () => ({ area: 'orders' as const, key: 'personnel', fromDay: range?.from, toDay: range?.to }),
@@ -94,11 +96,16 @@ export default function BossMPersonelPage() {
     cacheKey: range ? bossReportRunCacheKey(runInput) : 'page:personel-perf-bekle',
   })
 
+  // Satış raporu personeli kimlikle değil adla verir; aynı adı taşıyan iki kişi varsa eşleştirme yapılmaz.
   const roleByName = useMemo(() => {
-    const map = new Map<string, PersonelRow>()
-    for (const p of kadro.data.list) map.set(foldSearch(p.name), p)
+    const map = new Map<string, BossPersonel | null>()
+    for (const p of kadro.data.list) {
+      const key = foldSearch(p.name)
+      map.set(key, map.has(key) ? null : p)
+    }
     return map
   }, [kadro.data.list])
+  const cardPerson = cardId ? kadro.data.list.find((p) => p.id === cardId) ?? null : null
 
   const folded = foldSearch(query)
   const perfRows = useMemo(() => {
@@ -128,11 +135,13 @@ export default function BossMPersonelPage() {
   const nonZero = (v: string) => Boolean(v) && parseReportNumber(v) > 0
 
   const openRow = open ? perfRows.find((r) => r.name === open) ?? null : null
-  const openPerson = openRow ? roleByName.get(foldSearch(openRow.name)) : undefined
+  const openPerson = openRow ? roleByName.get(foldSearch(openRow.name)) ?? undefined : undefined
 
   return (
     <main className="flex flex-col gap-3 pb-4">
       <BossMPageHeader title="Personel" showBack />
+
+      <OnShiftCard />
 
       <Segmented<'performans' | 'kadro'>
         className="mx-4"
@@ -199,7 +208,7 @@ export default function BossMPersonelPage() {
                           title={r.name}
                           subtitle={
                             <>
-                              {person ? `${person.role} · ` : ''}
+                              {person?.role ? `${person.role} · ` : ''}
                               {r.qty} ürün
                               {flags.length ? <span className="text-warning"> · {flags.join(' · ')}</span> : null}
                             </>
@@ -266,13 +275,15 @@ export default function BossMPersonelPage() {
               {kadroRows.map((p) => (
                 <ListRow
                   key={p.id}
+                  onClick={() => setCardId(p.id)}
+                  chevron={false}
                   leading={<Avatar name={p.name} />}
                   title={<span className={p.active ? undefined : 'text-muted-foreground'}>{p.name}</span>}
                   subtitle={
                     [
                       p.role,
-                      p.phone && p.phone !== '—' ? p.phone : '',
-                      p.startDate && p.startDate !== '—' ? `${p.startDate} girişli` : '',
+                      p.phone,
+                      p.hireDate ? `${p.hireDate} girişli` : '',
                     ]
                       .filter(Boolean)
                       .join(' · ') || undefined
@@ -289,16 +300,33 @@ export default function BossMPersonelPage() {
         open={Boolean(openRow)}
         title={openRow?.name ?? ''}
         subtitle={[openPerson?.role, range ? formatBossRange(range) : ''].filter(Boolean).join(' · ') || undefined}
-        compact
         onClose={() => setOpen(null)}
         footer={
-          <Link
-            href={bossReportHref('orders', 'product')}
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-card text-[0.9rem] font-semibold text-foreground active:bg-surface-2"
-          >
-            <FileBarChart2 size={17} />
-            Ürün raporunda bu personele bak
-          </Link>
+          <div className="flex flex-col gap-2">
+            {openPerson ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(null)
+                  setCardId(openPerson.id)
+                }}
+                className="flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-[0.9rem] font-semibold text-primary-foreground"
+              >
+                <Users size={17} />
+                Personel kartını aç
+              </button>
+            ) : null}
+            <Link
+              href={bossReportHref('orders', 'product')}
+              className="flex h-12 items-center justify-center gap-2 rounded-full bg-card text-[0.9rem] font-semibold text-foreground active:bg-surface-2"
+            >
+              <FileBarChart2 size={17} />
+              Ürün raporunu aç
+            </Link>
+            <p className="px-2 text-center text-[0.74rem] leading-snug text-muted-foreground">
+              Raporda «Personel» süzgecinden {openRow?.name ?? 'personeli'} seçerek sattığı ürünleri görebilirsiniz.
+            </p>
+          </div>
         }
       >
         {openRow ? (
@@ -326,6 +354,8 @@ export default function BossMPersonelPage() {
           <span />
         )}
       </BossMBottomSheet>
+
+      <PersonelCard person={cardPerson} onClose={() => setCardId(null)} />
     </main>
   )
 }

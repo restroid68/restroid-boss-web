@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { Activity, BarChart3, House, LayoutGrid, Sparkles, type LucideIcon } from 'lucide-react'
 import { bossHaptic } from '@/lib/boss-haptic'
 import { BOSS_TABS, bossTabForPath, type BossTabKey } from '@/lib/boss-navigation'
+import { useBossUnreadCount } from '@/lib/boss-unread'
 import { cn } from '@/lib/utils'
 
 const ICONS: Record<BossTabKey, LucideIcon> = {
@@ -18,6 +19,7 @@ const ICONS: Record<BossTabKey, LucideIcon> = {
 /** Alt sekme çubuğu — sabit iskeletin parçası; sayfa değişse de yeniden çizilmez. */
 export default function BossTabBar() {
   const active = bossTabForPath(usePathname() || '')
+  const unread = useBossUnreadCount()
 
   return (
     <nav
@@ -50,7 +52,17 @@ export default function BossTabBar() {
                 <Icon size={18} strokeWidth={2.2} />
               </span>
             ) : (
-              <Icon size={21} strokeWidth={on ? 2.4 : 1.9} />
+              <span className="relative flex">
+                <Icon size={21} strokeWidth={on ? 2.4 : 1.9} />
+                {tab.key === 'hareketler' && unread > 0 ? (
+                  <span
+                    aria-label={`${unread} okunmamış`}
+                    className="absolute -right-2.5 -top-1.5 flex h-[1rem] min-w-[1rem] items-center justify-center rounded-full bg-danger px-1 text-[0.58rem] font-bold leading-none text-danger-foreground"
+                  >
+                    {unread > 99 ? '99+' : unread}
+                  </span>
+                ) : null}
+              </span>
             )}
             <span className={cn('text-[0.62rem] leading-none', on ? 'font-semibold' : 'font-medium')}>
               {tab.label}

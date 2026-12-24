@@ -97,7 +97,7 @@ export function BossMRangeBar({ value, onChange, className }: Props) {
       </div>
 
       {open ? (
-        <RangeSheet
+        <BossMRangeSheet
           value={value}
           today={today}
           onClose={() => setOpen(false)}
@@ -111,7 +111,8 @@ export function BossMRangeBar({ value, onChange, className }: Props) {
   )
 }
 
-function RangeSheet({
+/** Hazır dönemler + takvimden özel aralık penceresi. */
+export function BossMRangeSheet({
   value,
   today,
   onClose,

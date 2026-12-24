@@ -49,7 +49,7 @@ export function TanimButton({
       className={cn(
         'min-h-[3rem] w-full rounded-xl text-[0.95rem] font-semibold disabled:opacity-60',
         tone === 'primary' && 'bg-primary text-primary-foreground',
-        tone === 'danger' && 'bg-danger text-white',
+        tone === 'danger' && 'bg-danger text-danger-foreground',
         tone === 'ghost' && 'bg-surface-2 text-foreground',
         className,
       )}

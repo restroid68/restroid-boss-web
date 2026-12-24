@@ -18,7 +18,9 @@ export type BossNativeSession = {
   /** ios | android — Flutter kabuğu */
   platform?: string
   /** Cihazda saklanan görünüm (yazı boyutu + tema) */
-  appearance?: { fontScale?: string; themeAccent?: string }
+  appearance?: { fontScale?: string; themeAccent?: string; themeMode?: string }
+  /** Telefonun görünümü (kabuk bildirir; Android WebView'de prefers-color-scheme güvenilir değil). */
+  systemTheme?: 'light' | 'dark'
   fontScale?: string
   themeAccent?: string
   /** Hesap birden fazla işletmeye bağlıysa true (yeni uygulama kabuğu gönderir). */
@@ -29,7 +31,19 @@ export type BossNativeSession = {
   shell?: number
   /** Kabuk `openLink` iletisini destekler (arama / WhatsApp bağlantısı cihazda açılır). */
   externalLinks?: boolean
+  /**
+   * Kabuğun desteklediği ek iletiler: 'shareFile' | 'setBranch' | 'appLock' | 'themeMode'.
+   * Eski uygulama sürümleri göndermez → `nativeCan()` false döner, web kendi yoluna düşer.
+   */
+  capabilities?: string[]
+  /** Etkin şubenin adı (kabuk biliyorsa gönderir). */
+  branchName?: string
 }
+
+export type BossNativeCapability = 'shareFile' | 'setBranch' | 'appLock' | 'themeMode' | 'widgetData'
+
+/** Uygulama kilidi durumu (parmak izi / yüz). `available` false → cihazda biyometri yok. */
+export type BossAppLockState = { available: boolean; enabled: boolean }
 
 export type BossSpeechNativeStatus = 'loading' | 'playing' | 'paused' | 'ended' | 'error'
 
@@ -55,7 +69,15 @@ export type BossToNativeMessage =
   | { type: 'ready' }
   | { type: 'splash_dismiss' }
   | { type: 'haptic'; style?: 'light' | 'medium' | 'heavy' | 'selection' }
-  | { type: 'appearance'; fontScale: string; themeAccent: string }
+  | { type: 'appearance'; fontScale: string; themeAccent: string; themeMode?: 'light' | 'dark' | 'system' }
+  /** Dosya paylaş (rapor CSV/PDF). `base64` dosya içeriği; kabuk geçici dosyaya yazıp paylaşım penceresini açar. */
+  | { type: 'shareFile'; name: string; mime: string; base64: string; text?: string }
+  /** Etkin şubeyi değiştir; kabuk saklar ve oturumu yeni şube koduyla yeniden gönderir. */
+  | { type: 'setBranch'; branchCode: string; branchName?: string }
+  | { type: 'setAppLock'; enabled: boolean }
+  | { type: 'getAppLock' }
+  /** Ana ekran widget'ı (Android): gösterime hazır metinler; kabuk biçimlendirmez. */
+  | { type: 'widgetData'; netSales: string; dayLabel: string; updatedAt: string }
   | { type: 'cacheClear' }
   /** Soft keyboard — Flutter alt nav gizle/göster */
   | { type: 'keyboard'; open: boolean }
@@ -68,6 +90,7 @@ type TranscriptHandler = (text: string) => void
 type SessionHandler = (session: BossNativeSession) => void
 type CacheClearHandler = () => void
 type NotificationsHandler = (enabled: boolean) => void
+type AppLockHandler = (state: BossAppLockState) => void
 type SpeechHandler = (status: BossSpeechNativeStatus) => void
 
 /** Mikrofon durumu — dinleniyor / ara metin / bitti / hata (mesaj kullanıcıya gösterilir). */
@@ -89,6 +112,7 @@ const transcriptHandlers = new Set<TranscriptHandler>()
 const sessionHandlers = new Set<SessionHandler>()
 const cacheClearHandlers = new Set<CacheClearHandler>()
 const notificationsHandlers = new Set<NotificationsHandler>()
+const appLockHandlers = new Set<AppLockHandler>()
 const speechHandlers = new Set<SpeechHandler>()
 const micHandlers = new Set<MicHandler>()
 const iapHandlers = new Set<IapHandler>()
@@ -105,6 +129,7 @@ declare global {
     __RESTROID_BOSS_ON_SESSION__?: SessionHandler
     __RESTROID_BOSS_ON_CACHE_CLEAR__?: CacheClearHandler
     __RESTROID_BOSS_ON_NOTIFICATIONS__?: NotificationsHandler
+    __RESTROID_BOSS_ON_APP_LOCK__?: AppLockHandler
     __RESTROID_BOSS_ON_SPEECH__?: SpeechHandler
     __RESTROID_BOSS_ON_MIC__?: MicHandler
     __RESTROID_BOSS_ON_IAP__?: IapHandler
@@ -145,6 +170,15 @@ function installGlobalFanout() {
     for (const h of notificationsHandlers) {
       try {
         h(enabled)
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  window.__RESTROID_BOSS_ON_APP_LOCK__ = (state: BossAppLockState) => {
+    for (const h of appLockHandlers) {
+      try {
+        h(state)
       } catch {
         /* ignore */
       }
@@ -192,6 +226,22 @@ export function readNativeSession(): BossNativeSession | null {
 
 export function hasNativeBossBridge(): boolean {
   return typeof window !== 'undefined' && typeof window.RestroidBoss?.postMessage === 'function'
+}
+
+/** Kabuk bu ek iletiyi destekliyor mu? (eski uygulama sürümlerinde false) */
+export function nativeCan(capability: BossNativeCapability): boolean {
+  if (!hasNativeBossBridge()) return false
+  const caps = readNativeSession()?.capabilities
+  return Array.isArray(caps) && caps.includes(capability)
+}
+
+export function onNativeAppLock(handler: AppLockHandler): () => void {
+  if (typeof window === 'undefined') return () => {}
+  installGlobalFanout()
+  appLockHandlers.add(handler)
+  return () => {
+    appLockHandlers.delete(handler)
+  }
 }
 
 export function postToNative(message: BossToNativeMessage): void {

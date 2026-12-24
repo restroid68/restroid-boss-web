@@ -535,7 +535,7 @@ export function IconButton({
     <>
       <Icon size={19} strokeWidth={2} />
       {badge ? (
-        <span className="absolute right-1 top-1 flex h-[1.05rem] min-w-[1.05rem] items-center justify-center rounded-full bg-danger px-1 text-[0.6rem] font-bold text-white">
+        <span className="absolute right-1 top-1 flex h-[1.05rem] min-w-[1.05rem] items-center justify-center rounded-full bg-danger px-1 text-[0.6rem] font-bold text-danger-foreground">
           {badge > 99 ? '99+' : badge}
         </span>
       ) : null}

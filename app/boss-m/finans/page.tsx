@@ -1,6 +1,8 @@
 'use client'
 
+import { useCallback } from 'react'
 import { Plus, Wallet } from 'lucide-react'
+import { DayStepper } from '@/components/boss/ana/ozet'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMPaymentDonut } from '@/components/boss/finans/BossMPaymentDonut'
 import { BossMQuickTiles } from '@/components/boss/finans/BossMQuickTiles'
@@ -9,6 +11,7 @@ import { BossMSkeletonCard, BossMSkeletonKpiRow, BossMSkeletonList } from '@/com
 import { ListGroup, ListRow, SectionTitle, UpdatedAt } from '@/components/boss/ui'
 import { loadFinansDashboard, type FinansDashboardData } from '@/lib/boss-p0-data'
 import { useBossLoad } from '@/hooks/use-boss-load'
+import { useBossSelectedDay } from '@/hooks/use-boss-selected-day'
 
 const FINANS_FALLBACK: FinansDashboardData = {
   paymentMix: [],
@@ -26,15 +29,20 @@ const FINANS_FALLBACK: FinansDashboardData = {
 }
 
 export default function BossMFinans() {
-  const { data, loading, updatedAt, refreshing } = useBossLoad(loadFinansDashboard, FINANS_FALLBACK, {
-    cacheKey: 'page:finans',
+  const { day, isToday, chipLabel } = useBossSelectedDay()
+  const load = useCallback(() => loadFinansDashboard(day), [day])
+  const { data, loading, updatedAt, refreshing } = useBossLoad(load, FINANS_FALLBACK, {
+    cacheKey: `page:finans:${day}`,
     ttlMs: 45_000,
   })
 
   if (loading) {
     return (
       <main className="flex flex-col gap-3.5 pb-8">
-        <BossMPageHeader title="Finans özeti" showBack />
+        <BossMPageHeader title="Finans özeti" subtitle={chipLabel} showBack />
+        <div className="px-4">
+          <DayStepper />
+        </div>
         <BossMSkeletonCard />
         <BossMSkeletonKpiRow />
         <BossMSkeletonList rows={4} />
@@ -44,9 +52,10 @@ export default function BossMFinans() {
 
   return (
     <main className="flex flex-col gap-3.5 pb-8">
-      <BossMPageHeader title="Finans özeti" subtitle="Bugün" showBack />
+      <BossMPageHeader title="Finans özeti" subtitle={chipLabel} showBack />
 
-      <div className="flex justify-end px-4">
+      <div className="flex items-center justify-between gap-3 px-4">
+        <DayStepper />
         <UpdatedAt at={updatedAt} refreshing={refreshing} />
       </div>
 
@@ -55,8 +64,14 @@ export default function BossMFinans() {
       <BossMQuickTiles tiles={data.tiles} />
 
       <div>
-        <SectionTitle>Son hareketler</SectionTitle>
-        <BossMMovementList movements={data.movements} />
+        <SectionTitle>{isToday ? 'Son hareketler' : 'Günün hareketleri'}</SectionTitle>
+        {!isToday && data.movements.length === 0 ? (
+          <div className="mx-4 rounded-2xl bg-card px-4 py-6 text-center text-[0.86rem] text-muted-foreground">
+            {chipLabel} için para hareketi yok.
+          </div>
+        ) : (
+          <BossMMovementList movements={data.movements} />
+        )}
       </div>
 
       <ListGroup className="mx-4">

@@ -13,6 +13,7 @@ import {
   Building2,
   CreditCard,
   Plus,
+  HandCoins,
   type LucideIcon,
 } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
@@ -34,6 +35,7 @@ import {
   type ExpenseCategoryOption,
 } from '@/lib/boss-page-data'
 import { parseMoneyTR, withCurrencyTR } from '@/lib/boss-money'
+import { isoToLocalInput } from '@/lib/boss-hareketler'
 import { bossHaptic } from '@/lib/boss-haptic'
 import { cn } from '@/lib/utils'
 
@@ -61,6 +63,21 @@ function readAccountFromUrl(): string {
   return new URLSearchParams(window.location.search).get('accountId')?.trim() || ''
 }
 
+/** Personel kartından `?avans=<personel kimliği>&ad=<ad>` ile gelinir. */
+function readAdvanceFromUrl(): { id: string; name: string } | null {
+  if (typeof window === 'undefined') return null
+  const p = new URLSearchParams(window.location.search)
+  const id = p.get('avans')?.trim() || ''
+  return id ? { id, name: p.get('ad')?.trim() || 'Personel' } : null
+}
+
+function nowLocalInput(): string {
+  return isoToLocalInput(new Date().toISOString())
+}
+
+const FIELD_CLASS =
+  'h-12 w-full min-w-0 rounded-xl bg-card px-3.5 text-[0.92rem] text-foreground outline-none ring-1 ring-border placeholder:text-muted-foreground/70 focus:ring-2 focus:ring-primary/45'
+
 export default function BossMHareketPage() {
   const router = useRouter()
   const { keyboardOpen, keyboardInset } = useBossKeyboard()
@@ -79,6 +96,11 @@ export default function BossMHareketPage() {
   const [accountId, setAccountId] = useState('')
   const [rawAmount, setRawAmount] = useState('')
   const [note, setNote] = useState('')
+  const [docNo, setDocNo] = useState('')
+  /** İstanbul duvar saati; kullanıcı dokunmadıysa kayıt anı sunucuda «şimdi» olur. */
+  const [when, setWhen] = useState('')
+  const [whenTouched, setWhenTouched] = useState(false)
+  const [advance, setAdvance] = useState<{ id: string; name: string } | null>(null)
   const [targetId, setTargetId] = useState('')
   const [categories, setCategories] = useState<ExpenseCategoryOption[]>([])
   const [catId, setCatId] = useState('')
@@ -91,10 +113,14 @@ export default function BossMHareketPage() {
   const [addingAccount, setAddingAccount] = useState(false)
   const [showNewAccount, setShowNewAccount] = useState(false)
 
-  const meta = TYPE_META[type]
+  const isAdvance = advance != null
+  const meta = isAdvance
+    ? { icon: HandCoins, tone: 'bad' as BossTone, accent: 'text-danger', title: 'Avans', hint: '' }
+    : TYPE_META[type]
   const TypeIcon = meta.icon
-  const isTransfer = type === 'transfer'
-  const isExpense = type === 'gider'
+  const isTransfer = !isAdvance && type === 'transfer'
+  const isExpense = !isAdvance && type === 'gider'
+  const whenInFuture = Boolean(whenTouched && when && when > nowLocalInput())
 
   const catItems = useMemo(() => flattenExpenseCategoryOptions(categories), [categories])
 
@@ -102,6 +128,7 @@ export default function BossMHareketPage() {
     parseMoneyTR(rawAmount) > 0 &&
     !!accountId &&
     !saving &&
+    !whenInFuture &&
     (!isExpense || !!catId) &&
     (!isTransfer || (!!targetId && targetId !== accountId))
 
@@ -116,10 +143,15 @@ export default function BossMHareketPage() {
           ? 'Gider kategorisi seçin'
           : isTransfer && (!targetId || targetId === accountId)
             ? 'Hedef hesabı seçin'
-            : null
+            : whenInFuture
+              ? 'İleri tarihli kayıt girilemez'
+              : null
 
   useEffect(() => {
-    setType(readTypeFromUrl())
+    const adv = readAdvanceFromUrl()
+    setAdvance(adv)
+    setType(adv ? 'cikis' : readTypeFromUrl())
+    setWhen(nowLocalInput())
   }, [])
 
   useEffect(() => {
@@ -154,12 +186,15 @@ export default function BossMHareketPage() {
     setSaving(true)
     setSaveError(null)
     const amount = parseMoneyTR(rawAmount)
+    const fullNote = [note.trim(), docNo.trim() ? `Belge no: ${docNo.trim()}` : ''].filter(Boolean).join(' · ')
     const result = await postCashMovement({
-      type,
+      type: isAdvance ? 'avans' : type,
       accountId,
       amount,
-      note: note || undefined,
-      targetAccountId: type === 'transfer' ? targetId : undefined,
+      note: fullNote || undefined,
+      occurredAt: whenTouched && when ? when : undefined,
+      personnelId: advance?.id,
+      targetAccountId: isTransfer ? targetId : undefined,
       expenseCategoryId: isExpense ? catId : undefined,
       expenseCategoryName: isExpense ? catLabel || undefined : undefined,
     })
@@ -213,11 +248,27 @@ export default function BossMHareketPage() {
       className="flex min-h-0 flex-1 flex-col"
       style={{ paddingBottom: keyboardOpen ? Math.max(keyboardInset - 24, 8) : 0 }}
     >
-      <BossMPageHeader title="Gelir / gider ekle" showBack />
+      <BossMPageHeader title={isAdvance ? 'Avans ver' : 'Gelir / gider ekle'} showBack />
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-none pb-4 pt-1">
         {/* İşlem türü — klavye açıkken gizli */}
-        {!amountKeyboard && (
+        {isAdvance && !amountKeyboard ? (
+          <section className="px-4">
+            <div className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3.5">
+              <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full', TONE_SOFT.bad)}>
+                <HandCoins size={20} />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[0.95rem] font-semibold text-foreground">{advance?.name}</p>
+                <p className="text-[0.78rem] text-muted-foreground">
+                  Avans seçtiğiniz hesaptan çıkar ve personelin cari hesabına işlenir.
+                </p>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {!amountKeyboard && !isAdvance && (
           <section className="px-4">
             <div className="grid grid-cols-4 gap-2 rounded-2xl bg-card p-2">
               {HAREKET_TYPES.map((t) => {
@@ -393,6 +444,46 @@ export default function BossMHareketPage() {
             ) : (
               <ListGroup className="mx-4">{accountRows(targetId, setTargetId, accountId)}</ListGroup>
             )}
+          </section>
+        )}
+
+        {!amountKeyboard && (
+          <section className="flex flex-col gap-3 px-4">
+            <div>
+              <label htmlFor="hareket-tarih" className="boss-eyebrow mb-1.5 block px-1">
+                Tarih ve saat
+              </label>
+              <input
+                id="hareket-tarih"
+                type="datetime-local"
+                value={when}
+                max={nowLocalInput()}
+                onChange={(e) => {
+                  setWhen(e.target.value)
+                  setWhenTouched(Boolean(e.target.value))
+                }}
+                className={FIELD_CLASS}
+              />
+              <p className="mt-1 px-1 text-[0.76rem] text-muted-foreground">
+                {whenTouched
+                  ? 'Hareket seçtiğiniz tarihle kaydedilir.'
+                  : 'Değiştirmezseniz kaydettiğiniz an yazılır. Geçmiş tarihli kayıt için değiştirin.'}
+              </p>
+            </div>
+            <div>
+              <label htmlFor="hareket-belge" className="boss-eyebrow mb-1.5 block px-1">
+                Belge no
+              </label>
+              <input
+                id="hareket-belge"
+                value={docNo}
+                onChange={(e) => setDocNo(e.target.value.slice(0, 40))}
+                placeholder="Fiş / fatura numarası (isteğe bağlı)"
+                autoComplete="off"
+                className={FIELD_CLASS}
+              />
+              <p className="mt-1 px-1 text-[0.76rem] text-muted-foreground">Açıklamanın sonuna eklenir.</p>
+            </div>
           </section>
         )}
 

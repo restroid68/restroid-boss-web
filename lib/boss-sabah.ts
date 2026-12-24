@@ -18,7 +18,7 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : v == nul
 export type MorningBriefLoss = { amount: number; count: number }
 
 export type MorningBriefAnomaly = {
-  kind: 'cancel' | 'discount' | 'missing_clock_out'
+  kind: 'cancel' | 'discount' | 'missing_clock_out' | 'cash_variance' | 'z_missing' | 'stock_critical' | 'sales_drop'
   severity: 'high' | 'medium'
   title: string
   summary: string

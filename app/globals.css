@@ -100,6 +100,71 @@
   --boss-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.05);
   --boss-shadow-float: 0 8px 28px rgba(16, 24, 40, 0.12);
   --boss-tabbar-h: 3.3rem;
+
+  /* Alt pencere örtüsü, aç/kapa düğmesi topu, özet kartı (boss-hero) zemini. */
+  --boss-scrim: rgba(15, 23, 40, 0.45);
+  --boss-switch-knob: #FFFFFF;
+  --boss-switch-knob-shadow: 0 1px 3px rgba(16, 24, 40, 0.25);
+  --boss-hero-base: #2456E6;
+  --boss-hero-shadow: 0 10px 28px color-mix(in srgb, var(--boss-hero-base) 30%, transparent);
+}
+
+/*
+ * Restroid Boss — koyu tema (`<html class="dark">`, lib/boss-appearance.ts uygular).
+ * Zemin lacivert-siyah, kartlar bir ton açık; ayrım gölgeyle değil yüzey tonuyla sağlanır.
+ * Durum ve vurgu renkleri açılır (koyu zeminde metin olarak en az 4.5:1), üstlerindeki yazı koyulaşır.
+ * Vurgu rengi (--primary) kip + seçime göre boss-appearance.ts içinden satır içi yazılır;
+ * buradaki değer yalnız betik çalışmadan önceki an içindir.
+ */
+:root.dark {
+  color-scheme: dark;
+
+  --background:        #0D1017;
+  --foreground:        #F2F4F8;
+  --ink-soft:          #C9CFDA;
+
+  --card:              #171B24;
+  --card-foreground:   #F2F4F8;
+  --surface-1:         #171B24;
+  --surface-2:         #222835;
+  --surface-3:         #2F3645;
+
+  --popover:           #1C212C;
+  --popover-foreground:#F2F4F8;
+
+  --primary:           #7FA6FF;
+  --primary-foreground:#0B1020;
+
+  --secondary:         #222835;
+  --secondary-foreground: #C9CFDA;
+
+  --muted:             #222835;
+  --muted-foreground:  #9BA5B7;
+
+  --accent:            #222835;
+  --accent-foreground: #F2F4F8;
+
+  --success:           #3DD68C;
+  --success-foreground:#0B1020;
+  --warning:           #F5A524;
+  --warning-foreground:#0B1020;
+  --info:              #56B8F5;
+  --info-foreground:   #0B1020;
+  --danger:            #FF7A6E;
+  --danger-foreground: #0B1020;
+  --destructive:       #FF7A6E;
+
+  --border:            #2C3340;
+  --input:             #3A4252;
+  --ring:              color-mix(in srgb, var(--primary) 60%, transparent);
+
+  --boss-shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.035), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --boss-shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 32px rgba(0, 0, 0, 0.6);
+
+  --boss-scrim: rgba(0, 0, 0, 0.62);
+  --boss-switch-knob: #F2F4F8;
+  --boss-switch-knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --boss-hero-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
 html, body {
@@ -136,6 +201,10 @@ input, textarea, [contenteditable='true'] {
     @apply bg-background text-foreground font-sans antialiased;
     font-feature-settings: 'tnum' 1, 'cv11' 1;
     letter-spacing: -0.006em;
+  }
+  /* Giriş alanları: imleç her iki kipte vurgu renginde. */
+  input, textarea, select {
+    caret-color: var(--primary);
   }
   button, a, [role="button"] {
     min-height: 44px;
@@ -263,12 +332,30 @@ html .bg-card {
   border-color: transparent !important;
 }
 
+/* Özet kartı: her iki kipte doygun vurgu zemini + beyaz yazı. --primary koyu kipte açıldığı için
+ * zemin ondan değil --boss-hero-base'ten (seçili vurgunun doygun tonu) türetilir. */
 .boss-hero {
   color: #fff;
   background:
-    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--primary) 55%, #7C9BFF) 0%, transparent 55%),
-    linear-gradient(155deg, color-mix(in srgb, var(--primary) 92%, #000) 0%, color-mix(in srgb, var(--primary) 70%, #0B1020) 100%);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--primary) 30%, transparent);
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--boss-hero-base) 55%, #7C9BFF) 0%, transparent 55%),
+    linear-gradient(155deg, color-mix(in srgb, var(--boss-hero-base) 92%, #000) 0%, color-mix(in srgb, var(--boss-hero-base) 70%, #0B1020) 100%);
+  box-shadow: var(--boss-hero-shadow);
+}
+:root.dark .boss-hero {
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--boss-hero-base) 60%, #7C9BFF) 0%, transparent 55%),
+    linear-gradient(155deg, color-mix(in srgb, var(--boss-hero-base) 84%, #000) 0%, color-mix(in srgb, var(--boss-hero-base) 58%, #0B1020) 100%);
+}
+
+/* Alt pencere / onay arkasındaki örtü. */
+.boss-scrim {
+  background: var(--boss-scrim);
+}
+
+/* Aç/kapa düğmesinin topu: koyu kipte de açık kalır (kart rengine bağlanırsa kaybolur). */
+.boss-switch-knob {
+  background: var(--boss-switch-knob);
+  box-shadow: var(--boss-switch-knob-shadow);
 }
 
 .boss-skeleton {

@@ -2,22 +2,11 @@
  * Loaders for non-P0 Boss pages — API first, mock fallback.
  */
 import {
-  STOK_ITEMS,
-  STOK_WAREHOUSES,
-  STOK_KPI,
   PRODUCT_REPORT,
   SISTEM_CARDS,
   type MenuItem,
   type Product,
-  type PersonelRow,
-  type PersonelRole,
   type ServiceChannel,
-  type StokItem,
-  type StokWarehouse,
-  type Sayim,
-  type StokTransfer,
-  type FireEntry,
-  type FirePeriod,
   type Cari,
   type Lisans,
   type Account,
@@ -25,30 +14,22 @@ import {
   type ProductRow,
   type SistemCard,
   type SahipAylik,
-  type ZReport,
 } from '@/lib/boss-mock'
 import {
   bossFetch,
   fetchSalesAnalysisTodayFull,
   todayYmd,
+  bossLoadError,
 } from '@/lib/boss-api'
 import { readNativeSession } from '@/lib/boss-bridge'
 import {
   BOSS_TTL,
   CACHE_KEY_SISTEM_HUB,
-  CACHE_KEY_STOK_HUB,
   invalidateBossCache,
   withBossCache,
 } from '@/lib/boss-page-cache'
 import { formatMoneyTR, liraTR, parseMoneyTR } from '@/lib/boss-money'
-import { formatBossDateTime } from '@/lib/boss-wall-clock'
-import {
-  bossOrderStatusKey,
-  bossOrderStatusLabel,
-  bossPlatformLabel,
-  bossPlatformLogoSrc,
-  normalizeBossPlatformCode,
-} from '@/lib/boss-online-platform'
+import { addDaysYmd, isBossYmd, istanbulYmd } from '@/lib/boss-wall-clock'
 
 function num(v: unknown): number {
   return parseMoneyTR(v)
@@ -228,9 +209,7 @@ export async function loadCatalogPage(): Promise<CatalogPageData> {
         '/api/products/catalog/page',
         { query: { offset: '0', limit: String(PAGE) } },
       )
-      if (!res.ok || !res.data) {
-        return { items: [], categories: ['Tümü'], products: [], productCategories: ['Tümü'], source: 'api' }
-      }
+      if (!res.ok || !res.data) throw bossLoadError(res, 'Ürünler alınamadı.')
       const rows = asList(res.data.rows) as CatalogRow[]
       const total = num(res.data.total)
       for (let offset = PAGE; offset < Math.min(total, 3000) && rows.length < total; offset += PAGE) {
@@ -260,12 +239,19 @@ export async function loadCatalogPage(): Promise<CatalogPageData> {
   )
 }
 
+/**
+ * Ürünü satışa kapatır / açar. Sunucu tam satır ister (ad, kategori, birim, vergi zorunlu);
+ * bu yüzden önce ürünün güncel satırı alınır, yalnız satış durumu değiştirilip geri gönderilir.
+ */
 export async function patchProductStockStatus(
   uuid: string,
-  code: string,
+  _code: string,
   stockStatus: boolean,
-): Promise<boolean> {
-  return (await saveProductCatalogRow({ uuid, code, stockStatus })).ok
+): Promise<{ ok: boolean; error?: string }> {
+  const { loadProductCatalogRow } = await import('@/lib/boss-product-editor')
+  const row = await loadProductCatalogRow(uuid)
+  if (!row) return { ok: false, error: 'Ürün bilgisi alınamadı. Tekrar deneyin.' }
+  return saveProductCatalogRow({ ...row, stockStatus })
 }
 
 function invalidateCatalogCaches(uuid?: string) {
@@ -381,62 +367,7 @@ export async function loadBossProductionAreas(): Promise<BossProductionAreaOptio
 
 // ── Personel ─────────────────────────────────────────────────────────────────
 
-function mapRole(raw: unknown): PersonelRole {
-  const s = str(raw).toLowerCase()
-  if (s.includes('kasiyer') || s.includes('cashier')) return 'Kasiyer'
-  if (s.includes('şef') || s.includes('sef') || s.includes('chef')) return 'Şef'
-  if (s.includes('müdür') || s.includes('mudur') || s.includes('manager')) return 'Müdür'
-  if (s.includes('yardım') || s.includes('yardim') || s.includes('helper')) return 'Yardımcı'
-  return 'Garson'
-}
-
-export type PersonelPageData = {
-  list: PersonelRow[]
-  source: 'api' | 'mock'
-}
-
-export async function loadPersonelPage(): Promise<PersonelPageData> {
-  const session = readNativeSession()
-  if (!session?.token) return { list: [], source: 'mock' }
-
-  // API düz dizi döner; eski {items|personnel|rows} sarmalı da kabul edilir.
-  const res = await bossFetch<unknown>('/api/restaurant/personnel')
-  if (!res.ok || !res.data) {
-    throw new Error(
-      res.status === 403
-        ? 'Personel listesini görme yetkiniz yok.'
-        : res.error || 'Personel listesi alınamadı.',
-    )
-  }
-
-  const wrapped = asMap(res.data)
-  const raw = Array.isArray(res.data)
-    ? (res.data as unknown[])
-    : asList(wrapped?.items ?? wrapped?.personnel ?? wrapped?.rows)
-  if (!raw.length) return { list: [], source: 'api' }
-
-  const list: PersonelRow[] = raw.map((r, i) => {
-    const row = asMap(r) ?? {}
-    const name = str(
-      row.fullName ?? row.name ?? `${str(row.firstName)} ${str(row.lastName)}`.trim(),
-      `Personel ${i + 1}`,
-    )
-    return {
-      id: str(row.id ?? row.uuid ?? i),
-      name,
-      role: mapRole(row.roleName ?? row.posRoleName ?? row.role ?? row.title),
-      active: row.active !== false && row.isActive !== false && row.status !== 'passive',
-      salesTotal: '—',
-      cancelRate: '—',
-      orderCount: num(row.orderCount ?? 0),
-      startDate: fmtDateShort(row.hireDate ?? row.startDate ?? row.hiredAt ?? row.createdAt),
-      phone: str(row.phone ?? row.mobile ?? '—', '—'),
-      auditEvents: [],
-    }
-  })
-
-  return { list, source: 'api' }
-}
+// Kadro, puantaj ve personel kartı yükleyicileri `lib/boss-personel-data.ts` içindedir.
 
 // ── Servis kanalları ─────────────────────────────────────────────────────────
 
@@ -485,7 +416,7 @@ export async function loadKanallarPage(): Promise<KanallarPageData> {
       if (!session?.token) return { channels: [], source: 'mock' as const }
 
       const res = await bossFetch<unknown>('/api/service-channels')
-      if (!res.ok || res.data == null) return { channels: [], source: 'api' as const }
+      if (!res.ok || res.data == null) throw bossLoadError(res, 'Servis kanalları alınamadı.')
 
       const raw = Array.isArray(res.data)
         ? res.data
@@ -541,441 +472,9 @@ export async function patchServiceChannelEnabled(code: string, enabled: boolean)
   return res.ok
 }
 
-// ── Stok hub ─────────────────────────────────────────────────────────────────
-
-export type StokHubData = {
-  warehouses: StokWarehouse[]
-  items: StokItem[]
-  kpi: typeof STOK_KPI
-  source: 'api' | 'mock'
-}
-
-async function loadStokHubUncached(): Promise<StokHubData> {
-  const fallback: StokHubData = {
-    warehouses: STOK_WAREHOUSES,
-    items: STOK_ITEMS,
-    kpi: STOK_KPI,
-    source: 'mock',
-  }
-  const session = readNativeSession()
-  if (!session?.token) return fallback
-
-  const [whRes, defRes, balRes, countsRes, salesRes] = await Promise.all([
-    bossFetch<unknown>('/api/stock/warehouses'),
-    bossFetch<{
-      materials?: unknown[]
-      semiProducts?: unknown[]
-      finishedProducts?: unknown[]
-    }>('/api/stock/definitions'),
-    bossFetch<{
-      balances?: Record<string, string>
-      balancesByWarehouse?: Record<string, Record<string, string>>
-    }>('/api/stock/balances'),
-    bossFetch<{ items?: unknown[]; rows?: unknown[] }>('/api/stock/inventory-counts', {
-      query: { page: '1', pageSize: '20' },
-    }),
-    // Bugünkü fire (zayi) tutarı — satış analizi özetindeki gerçek waste alanı
-    fetchSalesAnalysisTodayFull(),
-  ])
-
-  // Oturum varken API hatasında mock STOK_* gösterilmez — boş + hata durumu
-  if (!whRes.ok && !defRes.ok) {
-    return {
-      warehouses: [],
-      items: [],
-      kpi: { toplamDeger: '0\u00A0₺', kritikAdet: 0, bugunFireTutar: '0\u00A0₺', acikSayim: 0 },
-      source: 'api',
-    }
-  }
-
-  const whRaw = Array.isArray(whRes.data)
-    ? whRes.data
-    : asList(asMap(whRes.data)?.items ?? asMap(whRes.data)?.warehouses)
-  const warehouses: StokWarehouse[] = whRaw.map((w, i) => {
-    const row = asMap(w) ?? {}
-    return { id: str(row.id ?? row.code ?? i), name: str(row.name ?? row.code, `Depo ${i + 1}`) }
-  })
-
-  const defaultWh = warehouses[0]?.id ?? 'w1'
-  const balances = balRes.data?.balances ?? {}
-  const byWarehouse = balRes.data?.balancesByWarehouse ?? {}
-  /** Kalemin en çok bulunduğu depo — depo filtresi gerçek konuma göre çalışsın. */
-  const mainWarehouseOf = (keys: string[]): string => {
-    let best = ''
-    let bestQty = 0
-    for (const [wid, bucket] of Object.entries(byWarehouse)) {
-      for (const k of keys) {
-        const q = num(bucket?.[k] ?? 0)
-        if (q > bestQty) {
-          bestQty = q
-          best = wid
-        }
-      }
-    }
-    return best || defaultWh
-  }
-
-  const materials = asList(defRes.data?.materials)
-  const semis = asList(defRes.data?.semiProducts)
-  const finished = asList(defRes.data?.finishedProducts)
-  // «Yalnız maliyet» kartlarında miktar tutulmaz — stok listesine ve kritik sayısına girmez.
-  const defs = [...materials, ...semis, ...finished].filter(
-    (raw) => asMap(raw)?.stockTracked !== false,
-  )
-
-  const items: StokItem[] = defs.map((raw, i) => {
-    const row = asMap(raw) ?? {}
-    const id = str(row.id ?? row.code ?? i)
-    const code = str(row.code ?? row.id, id)
-    const everStocked = code in balances || id in balances
-    const qty = num(balances[code] ?? balances[id] ?? 0)
-    const minStock = num(row.minStock ?? row.minQty ?? 0)
-    let status: StokItem['status'] = 'normal'
-    // Hiç giriş yapılmamış ve eşiği olmayan kart «tükendi» sayılmaz.
-    if (qty <= 0) status = everStocked || minStock > 0 ? 'tukendi' : 'normal'
-    else if (minStock > 0 && qty < minStock) status = 'kritik'
-    const unitCost = num(row.unitCost ?? row.totalCost ?? 0)
-    return {
-      id,
-      name: str(row.name, code),
-      code,
-      warehouseId: mainWarehouseOf([code, id]),
-      stock: qty,
-      unit: formatStockUnit(row.unitName ?? row.unitSymbol ?? row.unit ?? row.unitId),
-      minStock,
-      status,
-      lastMovement: '—',
-      value: liraTR(qty * unitCost),
-    }
-  })
-
-  const kritik = items.filter((i) => i.status === 'kritik' || i.status === 'tukendi').length
-  const totalValue = items.reduce((a, i) => {
-    const n = Number(String(i.value).replace(/[^\d.,-]/g, '').replace(/\./g, '').replace(',', '.'))
-    return a + (Number.isFinite(n) ? n : 0)
-  }, 0)
-
-  const countItems = asList(countsRes.data?.items ?? countsRes.data?.rows)
-  const acikSayim = countItems.filter((c) => {
-    const st = str(asMap(c)?.status).toLowerCase()
-    return st === 'draft' || st.includes('open') || st === 'in_progress'
-  }).length
-
-  // Bugünkü fire: satış analizi özetindeki waste; hesaplanamıyorsa 0
-  const salesSummary = asMap(asMap(salesRes.data)?.summary) ?? {}
-  const bugunFire =
-    salesRes.ok ? num(salesSummary.waste ?? salesSummary.wasteAmount) : 0
-
-  return {
-    warehouses,
-    items,
-    kpi: {
-      toplamDeger: liraTR(totalValue),
-      kritikAdet: kritik,
-      bugunFireTutar: liraTR(bugunFire),
-      acikSayim,
-    },
-    source: 'api',
-  }
-}
-
-/** Sayım / transfer / fire aynı L1 kaydını paylaşır — hub yeniden çekilmez. */
-export async function loadStokHub(): Promise<StokHubData> {
-  return withBossCache(CACHE_KEY_STOK_HUB, BOSS_TTL.kpi, loadStokHubUncached, {
-    isCacheable: (d) => d.source === 'api',
-  })
-}
-
-export type SayimlarPageData = {
-  sayimlar: Sayim[]
-  warehouses: StokWarehouse[]
-  source: 'api' | 'mock'
-}
-
-export async function loadSayimlarPage(): Promise<SayimlarPageData> {
-  const hub = await loadStokHub()
-  const session = readNativeSession()
-  if (!session?.token) {
-    return { sayimlar: [], warehouses: hub.warehouses, source: 'mock' }
-  }
-
-  const res = await bossFetch<{ items?: unknown[]; rows?: unknown[] }>('/api/stock/inventory-counts', {
-    query: { page: '1', pageSize: '50' },
-  })
-  if (!res.ok) {
-    return { sayimlar: [], warehouses: hub.warehouses, source: 'api' }
-  }
-
-  const raw = asList(res.data?.items ?? res.data?.rows)
-  if (!raw.length) {
-    return { sayimlar: [], warehouses: hub.warehouses, source: 'api' }
-  }
-
-  const sayimlar: Sayim[] = raw.map((r, i) => {
-    const row = asMap(r) ?? {}
-    const st = str(row.status).toLowerCase()
-    const open = st.includes('open') || st.includes('progress') || st.includes('sayım') || st === 'draft'
-    return {
-      id: str(row.id ?? i),
-      warehouseId: str(row.warehouseId ?? row.warehouse_id ?? hub.warehouses[0]?.id),
-      status: open ? 'Sayımda' : 'Kapalı',
-      counted: num(row.countedLineCount ?? row.countedLines ?? row.counted ?? 0),
-      total: num(row.lineCount ?? row.totalLines ?? row.total ?? row.expectedCount ?? 0),
-      createdBy: str(row.createdByName ?? row.createdBy ?? row.userName, '—'),
-      date: fmtDateTime(row.createdAt ?? row.startedAt ?? row.date),
-    }
-  })
-
-  return { sayimlar, warehouses: hub.warehouses, source: 'api' }
-}
-
-export type TransfersPageData = {
-  transfers: StokTransfer[]
-  warehouses: StokWarehouse[]
-  source: 'api' | 'mock'
-}
-
-export async function loadTransfersPage(): Promise<TransfersPageData> {
-  const hub = await loadStokHub()
-  const session = readNativeSession()
-  if (!session?.token) {
-    return { transfers: [], warehouses: hub.warehouses, source: 'mock' }
-  }
-
-  // API düz dizi döner (en yeni 200 transfer).
-  const res = await bossFetch<unknown>('/api/stock/transfers')
-  if (!res.ok) {
-    return { transfers: [], warehouses: hub.warehouses, source: 'api' }
-  }
-
-  const wrapped = asMap(res.data)
-  const raw = Array.isArray(res.data)
-    ? (res.data as unknown[])
-    : asList(wrapped?.items ?? wrapped?.rows)
-  if (!raw.length) {
-    return { transfers: [], warehouses: hub.warehouses, source: 'api' }
-  }
-
-  const transfers: StokTransfer[] = raw.map((r, i) => {
-    const row = asMap(r) ?? {}
-    const st = str(row.status).toLowerCase()
-    let status: StokTransfer['status'] = 'Bekleyen'
-    // draft → bekleyen · shipped → yolda · received / variance / cancelled → tamamlanan
-    if (st === 'received' || st === 'variance' || st === 'cancelled' || st.includes('complete'))
-      status = 'Tamamlanan'
-    else if (st === 'shipped' || st.includes('transit')) status = 'Yolda'
-    const stateNote =
-      st === 'cancelled' ? 'İptal edildi' : st === 'variance' ? 'Farklı teslim alındı' : ''
-    const note = [stateNote, str(row.note ?? row.memo)].filter(Boolean).join(' · ')
-    const lines = Array.isArray(row.items) ? row.items : Array.isArray(row.lines) ? row.lines : null
-    return {
-      id: str(row.id ?? i),
-      // Depo adı API'den hazır gelir; ekran id → ad eşlemesinde bulamazsa değeri aynen gösterir.
-      fromWarehouseId: str(row.fromWarehouseName ?? row.fromWarehouseId ?? row.sourceWarehouseId, '—'),
-      toWarehouseId: str(row.toWarehouseName ?? row.toWarehouseId ?? row.targetWarehouseId, '—'),
-      itemCount: num(row.itemCount ?? row.lineCount ?? (lines ? lines.length : 0)),
-      status,
-      time: fmtDateTime(row.shippedAt ?? row.createdAt ?? row.updatedAt),
-      note: note || undefined,
-    }
-  })
-
-  return { transfers, warehouses: hub.warehouses, source: 'api' }
-}
-
-export type FirePageData = {
-  byPeriod: Record<FirePeriod, FireEntry[]>
-  warehouses: StokWarehouse[]
-  source: 'api' | 'mock'
-}
-
-function ymdDaysAgo(days: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() - days)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-export async function loadFirePage(): Promise<FirePageData> {
-  const hub = await loadStokHub()
-  const session = readNativeSession()
-  const emptyByPeriod: Record<FirePeriod, FireEntry[]> = {
-    'Bugün': [],
-    '7 Gün': [],
-    '30 Gün': [],
-  }
-  if (!session?.token) {
-    return { byPeriod: emptyByPeriod, warehouses: hub.warehouses, source: 'mock' }
-  }
-
-  // Fire / stok çıkış fişleri — cloud stock/document-logs (kind=outbound, createdAt aralığı)
-  const res = await bossFetch<{ items?: unknown[]; rows?: unknown[] }>(
-    '/api/stock/document-logs',
-    {
-      query: {
-        kind: 'outbound',
-        from: ymdDaysAgo(29),
-        to: todayYmd(),
-        take: '100',
-      },
-    },
-  )
-  const raw = asList(res.data?.items ?? res.data?.rows)
-  if (!res.ok || !raw.length) {
-    return { byPeriod: emptyByPeriod, warehouses: hub.warehouses, source: 'api' }
-  }
-
-  const dayMs = 24 * 60 * 60 * 1000
-  const now = new Date()
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  const start7 = startOfToday - 6 * dayMs
-  const start30 = startOfToday - 29 * dayMs
-
-  const mapped = raw.map((r, i) => {
-    const row = asMap(r) ?? {}
-    const detail = asMap(row.detail) ?? {}
-    const createdAt = str(row.createdAt ?? row.date)
-    const ts = Date.parse(createdAt)
-    const entry: FireEntry = {
-      id: str(row.id ?? i),
-      name: str(detail.exitTypeName ?? detail.documentNo ?? row.entityId, 'Stok çıkışı'),
-      qty: num(detail.rowCount ?? 1) || 1,
-      unit: 'kalem',
-      warehouseId: str(detail.warehouseId ?? hub.warehouses[0]?.id),
-      reason: str(detail.note ?? detail.exitTypeName, 'Stok çıkışı'),
-      amount: liraTR(Math.abs(num(detail.grandTotal ?? 0))),
-      date: fmtDateTime(createdAt),
-    }
-    return { ts, entry }
-  })
-
-  const within = (fromTs: number) =>
-    mapped
-      .filter((m) => Number.isFinite(m.ts) && m.ts >= fromTs)
-      .map((m) => m.entry)
-
-  // Her dönem gerçek tarihe göre filtrelenir; boşsa boş kalır (mock yok)
-  return {
-    byPeriod: {
-      'Bugün': within(startOfToday),
-      '7 Gün': within(start7),
-      '30 Gün': within(start30),
-    },
-    warehouses: hub.warehouses,
-    source: 'api',
-  }
-}
-
-// ── Siparişler ───────────────────────────────────────────────────────────────
-
-export type BossOrderRow = {
-  id: string
-  title: string
-  platform: string
-  platformCode: string
-  logoSrc: string | null
-  status: string
-  statusKey: string
-  amount: number
-  time: string
-  customer: string
-  serviceLabel: string
-}
-
-export type OrdersPageData = {
-  orders: BossOrderRow[]
-  source: 'api' | 'mock'
-}
-
-function orderServiceLabel(row: Record<string, unknown>, platformCode: string): string {
-  if (platformCode === 'qr_menu') return 'QR Menü'
-  if (platformCode === 'whatsapp') return 'Teslimat'
-  const payload = asMap(row.payload) ?? {}
-  const dt = str(payload.deliveryType ?? payload.delivery_type).toLowerCase()
-  if (dt === 'takeaway' || dt === 'pickup') return 'Gel al'
-  if (dt === 'dinein' || dt === 'dine_in') return 'Yerinde'
-  if (dt === 'delivery') return 'Teslimat'
-  const nested = [payload, asMap(payload.order), asMap(payload.parsedOrder)]
-  for (const src of nested) {
-    if (!src) continue
-    const sid = num(src.service_type_id ?? src.serviceTypeId)
-    if (sid === 3) return 'Gel al'
-    if (sid === 1) return 'Yerinde'
-    if (sid === 6) return 'QR Menü'
-    if (sid === 2) return 'Teslimat'
-  }
-  return str(row.deliveryAddress) ? 'Teslimat' : 'Gel al'
-}
-
-function qrTableTitle(row: Record<string, unknown>): string {
-  const payload = asMap(row.payload) ?? {}
-  const sources = [payload, asMap(payload.order), asMap(payload.table)]
-  for (const src of sources) {
-    if (!src) continue
-    const tableName = str(src.tableName ?? src.table_name)
-    const tableNo = num(src.tableNumber ?? src.table_number)
-    const salon = str(src.salonName ?? src.salon_name)
-    const table = tableName || (tableNo > 0 ? `Masa ${tableNo}` : '')
-    if (!table) continue
-    return salon ? `${salon} · ${table}` : table
-  }
-  return ''
-}
-
-function orderCustomerName(row: Record<string, unknown>): string {
-  const name = str(row.customerName ?? row.guestName)
-  if (name && !isPhoneLikeName(name, row.customerPhone ?? row.phone)) return name
-  const phone = formatTrMobile(row.customerPhone ?? row.phone)
-  return phone || '—'
-}
-
-function mapOrderRows(raw: unknown[]): BossOrderRow[] {
-  return raw.map((r, i) => {
-    const row = asMap(r) ?? {}
-    const platformCode = normalizeBossPlatformCode(row.platform ?? row.platformName ?? row.source)
-    const orderNo = str(row.orderNumber ?? row.platformOrderId)
-    const qrTitle = platformCode === 'qr_menu' ? qrTableTitle(row) : ''
-    const title = qrTitle || (orderNo ? `#${orderNo}` : 'Sipariş')
-    return {
-      id: str(row.id ?? row.orderId ?? `${platformCode}-${i}`),
-      title,
-      platform: bossPlatformLabel(platformCode),
-      platformCode,
-      logoSrc: bossPlatformLogoSrc(platformCode),
-      status: bossOrderStatusLabel(row.status ?? row.statusLabel),
-      statusKey: bossOrderStatusKey(row.status ?? row.statusLabel),
-      amount: num(row.totalAmount ?? row.grandTotal ?? row.amount ?? row.total),
-      time: formatBossDateTime(row.createdAt ?? row.orderedAt),
-      customer: orderCustomerName(row),
-      serviceLabel: orderServiceLabel(row, platformCode),
-    }
-  })
-}
-
-export async function loadOnlineOrdersPage(): Promise<OrdersPageData> {
-  const session = readNativeSession()
-  if (!session?.token) return { orders: [], source: 'mock' }
-
-  const res = await bossFetch<{ rows?: unknown[]; items?: unknown[] }>('/api/sales/online-orders', {
-    query: { page: '1', pageSize: '40', sortDir: 'desc' },
-  })
-  if (!res.ok) return { orders: [], source: 'api' }
-  const raw = asList(res.data?.rows ?? res.data?.items)
-  return { orders: mapOrderRows(raw), source: 'api' }
-}
-
-export async function loadQrOrdersPage(): Promise<OrdersPageData> {
-  const session = readNativeSession()
-  if (!session?.token) return { orders: [], source: 'mock' }
-
-  const res = await bossFetch<{ rows?: unknown[]; items?: unknown[] }>(
-    '/api/sales/qr-menu-orders',
-    { query: { page: '1', pageSize: '40', sortDir: 'desc' } },
-  )
-  if (!res.ok) return { orders: [], source: 'api' }
-  const raw = asList(res.data?.rows ?? res.data?.items)
-  return { orders: mapOrderRows(raw), source: 'api' }
-}
+// ── Stok / Siparişler ────────────────────────────────────────────────────────
+// Stok ekranlarının (liste, kritik, fire, sayım, transfer) yükleyicileri `lib/boss-stok-data.ts`,
+// online / QR sipariş yükleyicileri `lib/boss-siparis-data.ts`, açık masalar `lib/boss-masalar-data.ts` içinde.
 
 // ── Sistem: ödeme / salon / üretim / uzaktan ─────────────────────────────────
 
@@ -1007,7 +506,7 @@ export async function loadOdemePage(): Promise<SistemOdemeData> {
       if (!session?.token) return { payments: [], source: 'mock' as const }
 
       const res = await bossFetch<unknown>('/api/definitions/payment-types')
-      if (!res.ok || res.data == null) return { payments: [], source: 'api' as const }
+      if (!res.ok || res.data == null) throw bossLoadError(res, 'Ödeme türleri alınamadı.')
 
       const raw = Array.isArray(res.data)
         ? res.data
@@ -1062,10 +561,7 @@ export async function loadSalonPage(): Promise<SistemSalonData> {
       }
 
       const res = await bossFetch<unknown>('/api/salons')
-      if (!res.ok || res.data == null) {
-        // API hatası mock değildir — boş + 'api'
-        return { salons: [], totalTables: 0, source: 'api' as const }
-      }
+      if (!res.ok || res.data == null) throw bossLoadError(res, 'Salonlar alınamadı.')
 
       const raw = Array.isArray(res.data)
         ? res.data
@@ -1115,7 +611,7 @@ export async function loadUretimPage(): Promise<SistemUretimData> {
       if (!session?.token) return { areas: [], source: 'mock' as const }
 
       const res = await bossFetch<unknown>('/api/definitions/production-areas')
-      if (!res.ok || res.data == null) return { areas: [], source: 'api' as const }
+      if (!res.ok || res.data == null) throw bossLoadError(res, 'Üretim yerleri alınamadı.')
 
       const raw = Array.isArray(res.data)
         ? res.data
@@ -1241,11 +737,6 @@ export async function loadSistemHub(): Promise<SistemHubData> {
 
 // ── Cariler ──────────────────────────────────────────────────────────────────
 
-export type CarilerPageData = {
-  list: Cari[]
-  source: 'api' | 'mock'
-}
-
 function phoneDigits10(raw: unknown): string {
   const d = str(raw).replace(/\D/g, '')
   return d.length >= 10 ? d.slice(-10) : d
@@ -1296,7 +787,7 @@ function cariBalanceOf(row: Record<string, unknown>): number {
   return num(row.openingBalance)
 }
 
-function mapCariRow(raw: unknown, i: number, type: Cari['type']): Cari {
+export function mapCariRow(raw: unknown, i: number, type: Cari['type']): Cari {
   const row = asMap(raw) ?? {}
   const name = cariPartyName(row, type)
   const phone = formatTrMobile(row.phone)
@@ -1315,48 +806,7 @@ function mapCariRow(raw: unknown, i: number, type: Cari['type']): Cari {
   }
 }
 
-export async function loadCarilerPage(): Promise<CarilerPageData> {
-  const session = readNativeSession()
-  if (!session?.token) return { list: [], source: 'mock' }
-
-  // API sayfa başına en çok 100 kayıt verir — kısa sayfa gelene kadar devam (en çok 10 sayfa).
-  const fetchAll = async (path: string, key: 'customers' | 'suppliers') => {
-    const out: unknown[] = []
-    let ok = false
-    let error: string | undefined
-    for (let page = 1; page <= 10; page++) {
-      const res = await bossFetch<Record<string, unknown>>(path, {
-        query: { page: String(page), take: '100', sortBy: 'fullName', sortDir: 'asc' },
-      })
-      if (!res.ok) {
-        error = res.error
-        break
-      }
-      ok = true
-      const chunk = asList(res.data?.items ?? res.data?.rows ?? res.data?.[key])
-      out.push(...chunk)
-      if (chunk.length < 100) break
-    }
-    return { rows: out, ok, error }
-  }
-  const [cust, supp] = await Promise.all([
-    fetchAll('/api/customers', 'customers'),
-    fetchAll('/api/suppliers', 'suppliers'),
-  ])
-  if (!cust.ok && !supp.ok) throw new Error(cust.error || supp.error || 'Cari listesi alınamadı.')
-
-  const custRaw = cust.rows
-  const suppRaw = supp.rows
-
-  if (!custRaw.length && !suppRaw.length) return { list: [], source: 'api' }
-
-  const list: Cari[] = [
-    ...custRaw.map((r, i) => mapCariRow(r, i, 'musteri')),
-    ...suppRaw.map((r, i) => mapCariRow(r, i, 'tedarikci')),
-  ]
-
-  return { list, source: 'api' }
-}
+// Cari listesi (sunucu araması, süzgeç, sayfalama, ekle / düzenle) `lib/boss-cari-data.ts` içindedir.
 
 // ── Lisanslar ────────────────────────────────────────────────────────────────
 
@@ -1465,7 +915,7 @@ export async function loadAccountsPage(): Promise<AccountsPageData> {
   const res = await bossFetch<{ accounts?: unknown[]; cashAccounts?: unknown[] }>(
     '/api/accounting/meta',
   )
-  if (!res.ok || !res.data) return { accounts: [], source: 'api' }
+  if (!res.ok || !res.data) throw bossLoadError(res, 'Hesaplar alınamadı.')
 
   const raw = asList(res.data.accounts ?? res.data.cashAccounts)
   const accounts = raw.map(mapFinanceAccount)
@@ -1580,6 +1030,32 @@ export async function createFinanceAccount(input: {
   return { ok: true, account: mapFinanceAccount(res.data, 0) }
 }
 
+function invalidateFinanceAccountCaches() {
+  invalidateBossCache('api:accounting')
+  invalidateBossCache('fn:loadAccountsPage')
+  invalidateBossCache('fn:loadKasaDashboard')
+  invalidateBossCache('page:kasa')
+}
+
+/** Hesap adını değiştirir (panel `PATCH /api/accounting/accounts/:id`). */
+export async function renameFinanceAccount(id: string, name: string): Promise<{ ok: boolean; error?: string }> {
+  const res = await bossFetch(`/api/accounting/accounts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name: name.trim() }),
+  })
+  if (!res.ok) return { ok: false, error: res.error || 'Hesap adı değiştirilemedi.' }
+  invalidateFinanceAccountCaches()
+  return { ok: true }
+}
+
+/** Hesabı siler; hesapta hareket varsa sunucu reddeder ve nedenini döner. */
+export async function deleteFinanceAccount(id: string): Promise<{ ok: boolean; error?: string }> {
+  const res = await bossFetch(`/api/accounting/accounts/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!res.ok) return { ok: false, error: res.error || 'Hesap silinemedi.' }
+  invalidateFinanceAccountCaches()
+  return { ok: true }
+}
+
 export async function postCashMovement(input: {
   type: string
   accountId: string
@@ -1590,10 +1066,15 @@ export async function postCashMovement(input: {
   expenseSubcategoryId?: string
   expenseCategoryName?: string
   expenseSubcategoryName?: string
+  /** İstanbul duvar saati `YYYY-AA-GGTSS:dd`; boşsa sunucu «şimdi» yazar. */
+  occurredAt?: string
+  /** `type: 'avans'` için zorunlu: avansın yazılacağı personel. */
+  personnelId?: string
 }): Promise<{ ok: boolean; error?: string }> {
   // cloud CreateBody: action (AccountingAction), description — not type/note
   let action = 'CASH_IN'
   if (input.type === 'cikis') action = 'CASH_OUT'
+  else if (input.type === 'avans') action = 'ADVANCE_PAYMENT'
   else if (input.type === 'gider') action = 'EXPENSE'
   else if (input.type === 'transfer') action = 'TRANSFER_OUT'
 
@@ -1602,6 +1083,14 @@ export async function postCashMovement(input: {
     amount: input.amount,
     action,
     description: input.note || undefined,
+  }
+  if (input.occurredAt && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(input.occurredAt)) {
+    body.occurredAt = input.occurredAt
+  }
+  if (action === 'ADVANCE_PAYMENT') {
+    if (!input.personnelId) return { ok: false, error: 'Avans için personel seçilmedi.' }
+    // Ad gönderilmez: sunucu kimliği bulamazsa adla yeni personel açardı.
+    body.personnelId = input.personnelId
   }
   if (action === 'TRANSFER_OUT') {
     body.targetAccountId = input.targetAccountId
@@ -1627,6 +1116,7 @@ export async function postCashMovement(input: {
     invalidateBossCache('page:finans')
     invalidateBossCache('page:kasa')
     invalidateBossCache('page:kasa-ledger:')
+    if (action === 'ADVANCE_PAYMENT') invalidateBossCache('page:personel-')
   }
   return { ok: res.ok, error: res.error }
 }
@@ -1700,18 +1190,45 @@ export async function loadRaporlarPage(): Promise<RaporlarPageData> {
 
 // ── Sahip / Z raporları ──────────────────────────────────────────────────────
 
+/** Aylık satır: ekranda biçimli metin, grafik ve renk kararları için ham sayı. */
+export type SahipMonth = SahipAylik & {
+  /** `YYYY-MM` */
+  ym: string
+  ciroValue: number
+  maliyetValue: number
+  karValue: number
+  personelValue: number
+  shortageValue: number
+  surplusValue: number
+  /** Önceki aya göre ciro değişimi (%); önceki ay verisi yoksa null. */
+  ciroDeltaPct: number | null
+}
+
 export type SahipPageData = {
-  months: SahipAylik[]
+  months: SahipMonth[]
+  /** İstenen ay sayısı (bu aydan geriye). */
+  span: number
+  /** Daha eski aylar istenebilir. */
+  hasOlder: boolean
+  /** Bazı ayların isteği başarısız oldu (liste eksik olabilir). */
+  incomplete: boolean
   source: 'api' | 'mock'
 }
 
-export async function loadSahipPage(): Promise<SahipPageData> {
-  const session = readNativeSession()
-  if (!session?.token) return { months: [], source: 'mock' }
+export const SAHIP_MONTH_STEP = 4
+export const SAHIP_MAX_MONTHS = 12
 
-  // Takvim ayı bazında son 4 ay (başlık = gerçekten o ayın verisi; «son 30 gün» değil).
+/**
+ * Takvim ayı bazında son `span` ay (başlık = gerçekten o ayın verisi; «son 30 gün» değil).
+ * Aylar tek tek önbelleklenir: daha eski aylar istendiğinde yalnız yeni aylar çekilir.
+ */
+export async function loadSahipPage(span: number = SAHIP_MONTH_STEP): Promise<SahipPageData> {
+  const count = Math.max(1, Math.min(SAHIP_MAX_MONTHS, Math.floor(Number(span)) || SAHIP_MONTH_STEP))
+  const session = readNativeSession()
+  if (!session?.token) return { months: [], span: count, hasOlder: false, incomplete: false, source: 'mock' }
+
   const [ty, tm] = todayYmd().split('-').map(Number)
-  const yms = [0, 1, 2, 3].map((back) => {
+  const yms = Array.from({ length: count }, (_, back) => {
     const dt = new Date(Date.UTC(ty, tm - 1 - back, 1))
     return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`
   })
@@ -1730,28 +1247,33 @@ export async function loadSahipPage(): Promise<SahipPageData> {
       ),
     ),
   )
-  if (!results[0].ok || !results[0].data) return { months: [], source: 'api' }
+  if (!results[0].ok || !results[0].data) throw bossLoadError(results[0], 'Aylık rapor alınamadı.')
 
   const built = results.map((res, i) => (res.ok && res.data ? buildSahipMonth(res.data, yms[i]) : null))
-  const months: SahipAylik[] = []
+  const months: SahipMonth[] = []
   built.forEach((m, i) => {
     if (!m) return
     const prev = built[i + 1]
+    const ciroDeltaPct =
+      prev && prev.ciroValue > 0 ? ((m.ciroValue - prev.ciroValue) / prev.ciroValue) * 100 : null
     const ciroDelta =
-      prev && prev.ciroValue > 0
-        ? `${m.ciroValue >= prev.ciroValue ? '+' : '-'}%${Math.abs(((m.ciroValue - prev.ciroValue) / prev.ciroValue) * 100).toFixed(1)}`
-        : '—'
+      ciroDeltaPct == null ? '—' : `${ciroDeltaPct >= 0 ? '+' : '-'}%${Math.abs(ciroDeltaPct).toFixed(1)}`
     // İlk ay hariç, hiç cirosu olmayan eski aylar listelenmez.
     if (i > 0 && m.ciroValue <= 0) return
-    months.push({ ...m.row, ciroDelta })
+    months.push({ ...m, ciroDelta, ciroDeltaPct })
   })
-  return { months, source: 'api' }
+  // Son istenen dilimde hiç ciro yoksa daha eskisi de sorulmaz.
+  const lastChunkHasSales = built.slice(-SAHIP_MONTH_STEP).some((m) => m != null && m.ciroValue > 0)
+  return {
+    months,
+    span: count,
+    hasOlder: count < SAHIP_MAX_MONTHS && lastChunkHasSales,
+    incomplete: built.some((m) => m == null),
+    source: 'api',
+  }
 }
 
-function buildSahipMonth(
-  d: Record<string, unknown>,
-  ym: string,
-): { row: SahipAylik; ciroValue: number } {
+function buildSahipMonth(d: Record<string, unknown>, ym: string): Omit<SahipMonth, 'ciroDeltaPct'> {
   // Cloud FinanceOwnerOverview: sales.summary + periodInsight + payrollByType
   const sales = asMap(d.sales) ?? {}
   const summary = asMap(sales.summary) ?? {}
@@ -1783,7 +1305,10 @@ function buildSahipMonth(
     month: 'long',
     year: 'numeric',
   })
-  const current: SahipAylik = {
+  const shortage = num(asMap(d.cashShiftVariance)?.shortageAmount)
+  const surplus = num(asMap(d.cashShiftVariance)?.surplusAmount)
+  return {
+    ym,
     month: monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1),
     ciro: liraTR(ciro),
     maliyet: liraTR(maliyet),
@@ -1791,12 +1316,16 @@ function buildSahipMonth(
     personelGider: liraTR(personel),
     ciroDelta: '—',
     maliyetRatio: ratio,
-    kasaShortage: liraTR(num(asMap(d.cashShiftVariance)?.shortageAmount), 2),
-    kasaSurplus: liraTR(num(asMap(d.cashShiftVariance)?.surplusAmount), 2),
+    kasaShortage: liraTR(shortage, 2),
+    kasaSurplus: liraTR(surplus, 2),
     closedShifts: Math.max(0, Math.floor(num(asMap(d.cashShiftVariance)?.closedCount))),
+    ciroValue: ciro,
+    maliyetValue: maliyet,
+    karValue: kar,
+    personelValue: personel,
+    shortageValue: shortage,
+    surplusValue: surplus,
   }
-
-  return { row: current, ciroValue: ciro }
 }
 
 /**
@@ -1830,49 +1359,100 @@ function zDay(raw: string): string {
   })
 }
 
+/** Z'nin İstanbul takvim günü (`YYYY-MM-DD`); çözülemezse boş. */
+function zDayYmd(raw: string): string {
+  const d = zInstant(raw)
+  if (d) return istanbulYmd(d)
+  return /^\d{4}-\d{2}-\d{2}/.exec(raw.trim())?.[0] ?? ''
+}
+
+/** Z listesi satırı. Ödeme kırılımı liste ucunda yoktur; ayrıntı penceresinde ayrıca istenir. */
+export type BossZRow = {
+  id: string
+  zNo: string
+  terminal: string
+  cashier: string
+  time: string
+  date: string
+  dayYmd: string
+  total: string
+  totalValue: number
+  discountValue: number
+  compValue: number
+  lossValue: number
+  cancelValue: number
+  cashCountDifference: number
+  cashShiftVariance: number
+}
+
 export type ZPageData = {
-  reports: ZReport[]
+  reports: BossZRow[]
+  page: number
+  hasMore: boolean
   source: 'api' | 'mock'
 }
 
-export async function loadZReportsPage(): Promise<ZPageData> {
-  const session = readNativeSession()
-  if (!session?.token) return { reports: [], source: 'mock' }
+export type ZLoadOptions = { from?: string; to?: string; page?: number }
 
+export const Z_PAGE_SIZE = 30
+
+export async function loadZReportsPage(opts: ZLoadOptions = {}): Promise<ZPageData> {
+  const page = Math.max(1, Math.floor(Number(opts.page)) || 1)
+  const session = readNativeSession()
+  if (!session?.token) return { reports: [], page, hasMore: false, source: 'mock' }
+
+  const from = isBossYmd(opts.from) ? opts.from! : ''
+  const to = isBossYmd(opts.to) ? opts.to! : ''
   // Gerçek Z arşivi: köprünün fiscal.z_report olayları (TenantFiscalZReportReadModel).
-  const res = await bossFetch<{ items?: unknown[] }>('/api/finance/z-reports', {
-    query: { page: '1', pageSize: '30' },
+  // Uç günü UTC keser; İstanbul 00:00–03:00 arası alınan Z önceki UTC gününe düşer. Bu yüzden
+  // başlangıç bir gün erken istenir, satırlar aşağıda İstanbul gününe göre süzülür.
+  const res = await bossFetch<{ items?: unknown[]; pageCount?: unknown }>('/api/finance/z-reports', {
+    query: {
+      page: String(page),
+      pageSize: String(Z_PAGE_SIZE),
+      from: from ? addDaysYmd(from, -1) : undefined,
+      to: to || undefined,
+    },
   })
-  if (!res.ok || !res.data) return { reports: [], source: 'api' }
+  if (!res.ok || !res.data) throw bossLoadError(res, 'Z raporları alınamadı.')
 
   const rows = asList(res.data.items)
-  const reports: ZReport[] = rows.map((r, i) => {
-    const row = asMap(r) ?? {}
-    const reportAt = str(row.reportAt ?? row.occurredAt)
-    const zNo = num(row.localZReportId)
-    return {
-      id: str(row.id ?? i),
-      zNo: zNo > 0 ? `Z-${zNo}` : str(row.sourceEventId, `Z-${i + 1}`).slice(0, 12),
-      terminal: str(row.cashRegisterLabels, 'Kasa'),
-      total: liraTR(num(row.totalSales ?? row.productAmount)),
-      // Liste API'sinde ödeme kırılımı / fiş sayısı yok — onun yerine gerçek alanlar.
-      nakit: '—',
-      kart: '—',
-      time: zClock(reportAt),
-      date: zDay(reportAt),
-      receiptCount: 0,
-      cashier: str(row.cashierName),
-      discountTotal: liraTR(num(row.discountAmount)),
-      compTotal: liraTR(num(row.complimentaryAmount)),
-      lossTotal: liraTR(num(row.lossAmount)),
-      cancelTotal: liraTR(num(row.productCanceledAmount)),
-      cashCountDifference: num(row.cashCountDifference),
-      cashShiftVariance: num(row.cashShiftVariance),
-    }
-  })
+  const reports: BossZRow[] = rows
+    .map((r, i) => {
+      const row = asMap(r) ?? {}
+      const reportAt = str(row.reportAt ?? row.occurredAt)
+      const zNo = num(row.localZReportId)
+      const totalValue = num(row.totalSales ?? row.productAmount)
+      const terminal = str(row.cashRegisterLabels)
+      const cashier = str(row.cashierName)
+      return {
+        id: str(row.id ?? `${page}-${i}`),
+        zNo: zNo > 0 ? `Z-${zNo}` : str(row.sourceEventId, `Z-${i + 1}`).slice(0, 12),
+        terminal: terminal && terminal !== '—' ? terminal : 'Kasa',
+        // Sunucu ad bulamazsa "—" ya da "#12" (kasiyer numarası) gönderir; ikisi de gösterilmez.
+        cashier: cashier && cashier !== '—' && !cashier.startsWith('#') ? cashier : '',
+        time: zClock(reportAt),
+        date: zDay(reportAt),
+        dayYmd: zDayYmd(reportAt),
+        total: liraTR(totalValue),
+        totalValue,
+        discountValue: num(row.discountAmount),
+        compValue: num(row.complimentaryAmount),
+        lossValue: num(row.lossAmount),
+        cancelValue: num(row.productCanceledAmount),
+        cashCountDifference: num(row.cashCountDifference),
+        cashShiftVariance: num(row.cashShiftVariance),
+      }
+    })
+    .filter((r) => !r.dayYmd || ((!from || r.dayYmd >= from) && (!to || r.dayYmd <= to)))
 
   // Oturum + API varken örnek Z listesi gösterme — boş liste doğru durum.
-  return { reports, source: 'api' }
+  return {
+    reports,
+    page,
+    hasMore: page < Math.max(1, Math.floor(num(res.data.pageCount))) && rows.length > 0,
+    source: 'api',
+  }
 }
 
 export type BossCashShiftRow = {
@@ -1900,39 +1480,69 @@ export type CashShiftsPageData = {
   summary: BossCashShiftSummary
   from: string
   to: string
+  page: number
+  /** Dönemdeki (süzgece uyan) toplam vardiya sayısı. */
+  total: number
+  hasMore: boolean
   source: 'api' | 'mock'
 }
 
-export async function loadCashShiftsPage(): Promise<CashShiftsPageData> {
+export type CashShiftsLoadOptions = {
+  from?: string
+  to?: string
+  page?: number
+  /** Personel adına göre süz (sunucu ad içinde arar; ekranda tam ad eşleşmesi ayrıca uygulanır). */
+  personnelName?: string
+}
+
+export const CASH_SHIFT_PAGE_SIZE = 50
+
+export const CASH_SHIFT_NO_PERSONNEL = 'Personel belirtilmemiş'
+
+export async function loadCashShiftsPage(opts: CashShiftsLoadOptions = {}): Promise<CashShiftsPageData> {
   const session = readNativeSession()
-  const to = todayYmd()
-  const from = ymdDaysAgo(29)
+  const page = Math.max(1, Math.floor(Number(opts.page)) || 1)
+  const to = isBossYmd(opts.to) ? opts.to! : todayYmd()
+  const from = isBossYmd(opts.from) && opts.from! <= to ? opts.from! : addDaysYmd(to, -29)
   const empty: CashShiftsPageData = {
     items: [],
     summary: { closedCount: 0, shortageAmount: 0, surplusAmount: 0, netVariance: 0 },
     from,
     to,
+    page,
+    total: 0,
+    hasMore: false,
     source: 'mock',
   }
   if (!session?.token) return empty
 
+  const person = (opts.personnelName ?? '').trim()
   const res = await bossFetch<{
     items?: unknown[]
     summary?: Record<string, unknown>
+    total?: unknown
+    pageCount?: unknown
   }>('/api/finance/cash-shifts', {
-    query: { page: '1', pageSize: '40', from, to },
+    query: {
+      page: String(page),
+      pageSize: String(CASH_SHIFT_PAGE_SIZE),
+      from,
+      to,
+      q: person && person !== CASH_SHIFT_NO_PERSONNEL ? person : undefined,
+    },
   })
-  if (!res.ok || !res.data) return { ...empty, source: 'api' }
+  if (!res.ok || !res.data) throw bossLoadError(res, 'Vardiya raporu alınamadı.')
 
   const summaryMap = asMap(res.data.summary) ?? {}
-  const items: BossCashShiftRow[] = asList(res.data.items).map((raw, i) => {
+  const rawItems = asList(res.data.items)
+  const items: BossCashShiftRow[] = rawItems.map((raw, i) => {
     const row = asMap(raw) ?? {}
     const mode = str(row.mode) === 'wallet' ? 'wallet' : 'pool'
     return {
-      id: str(row.id ?? i),
+      id: str(row.id ?? `${page}-${i}`),
       seq: Math.max(0, Math.floor(num(row.seq))),
       mode,
-      personnelName: str(row.personnelName, '—'),
+      personnelName: str(row.personnelName, CASH_SHIFT_NO_PERSONNEL),
       startedAt: str(row.startedAt),
       closedAt: str(row.closedAt) || null,
       countedAmount: num(row.countedAmount),
@@ -1951,83 +1561,9 @@ export async function loadCashShiftsPage(): Promise<CashShiftsPageData> {
     },
     from,
     to,
+    page,
+    total: Math.max(items.length, Math.floor(num(res.data.total))),
+    hasMore: page < Math.max(1, Math.floor(num(res.data.pageCount))) && rawItems.length > 0,
     source: 'api',
   }
 }
-
-export type BossTimesheetRow = {
-  id: string
-  personnelName: string
-  startedAt: string
-  endedAt: string | null
-  hours: number | null
-  source: string
-}
-
-export type BossTimesheetHours = {
-  personnelId: string
-  fullName: string
-  workedHours: number
-}
-
-export type TimesheetPageData = {
-  yearMonth: string
-  rows: BossTimesheetRow[]
-  hoursByPersonnel: BossTimesheetHours[]
-  source: 'api' | 'mock'
-}
-
-export async function loadTimesheetPage(): Promise<TimesheetPageData> {
-  const session = readNativeSession()
-  const now = new Date()
-  const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-  if (!session?.token) return { yearMonth, rows: [], hoursByPersonnel: [], source: 'mock' }
-
-  const res = await bossFetch<{
-    yearMonth?: string
-    rows?: unknown[]
-    hoursByPersonnel?: unknown[]
-  }>('/api/restaurant/personnel/attendance', {
-    query: { yearMonth },
-  })
-  if (!res.ok || !res.data) {
-    return { yearMonth, rows: [], hoursByPersonnel: [], source: 'api' }
-  }
-
-  const sourceLabel = (raw: string): string => {
-    if (raw === 'shift_close') return 'Vardiya kapanışı'
-    if (raw === 'z') return 'Gün sonu'
-    if (raw === 'manual') return 'Elle'
-    return 'PIN'
-  }
-
-  const rows: BossTimesheetRow[] = asList(res.data.rows).map((raw, i) => {
-    const row = asMap(raw) ?? {}
-    const hoursRaw = row.hours
-    const hours =
-      hoursRaw == null || hoursRaw === '' ? null : num(hoursRaw)
-    return {
-      id: str(row.id ?? i),
-      personnelName: str(row.personnelName, '—'),
-      startedAt: str(row.startedAt),
-      endedAt: str(row.endedAt) || null,
-      hours: hoursRaw == null || hoursRaw === '' ? null : hours,
-      source: sourceLabel(str(row.source)),
-    }
-  })
-  const hoursByPersonnel: BossTimesheetHours[] = asList(res.data.hoursByPersonnel).map((raw, i) => {
-    const row = asMap(raw) ?? {}
-    return {
-      personnelId: str(row.personnelId ?? i),
-      fullName: str(row.fullName, '—'),
-      workedHours: num(row.workedHours),
-    }
-  })
-  return {
-    yearMonth: str(res.data.yearMonth, yearMonth),
-    rows,
-    hoursByPersonnel,
-    source: 'api',
-  }
-}
-

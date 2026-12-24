@@ -24,6 +24,7 @@ export default function BossMKanallarPage() {
     { cacheKey: 'page:kanallar:v3', persist: true },
   )
   const [channels, setChannels] = useState<ServiceChannel[]>([])
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   useEffect(() => {
     setChannels(data.channels)
@@ -31,7 +32,13 @@ export default function BossMKanallarPage() {
 
   function handleToggle(id: string, value: boolean) {
     setChannels((prev) => prev.map((c) => (c.id === id ? { ...c, enabled: value } : c)))
-    void patchServiceChannelEnabled(id, value)
+    setSaveError(null)
+    void patchServiceChannelEnabled(id, value).then((ok) => {
+      if (ok) return
+      // Kaydedilemedi: düğme eski hâline döner.
+      setChannels((prev) => prev.map((c) => (c.id === id ? { ...c, enabled: !value } : c)))
+      setSaveError('Kanal durumu kaydedilemedi. Tekrar deneyin.')
+    })
   }
 
   const activeCount = channels.filter((c) => c.enabled).length
@@ -43,6 +50,12 @@ export default function BossMKanallarPage() {
         subtitle={channels.length ? `${activeCount} açık · ${channels.length - activeCount} kapalı` : undefined}
         showBack
       />
+
+      {saveError ? (
+        <p role="alert" className="mx-4 rounded-xl bg-danger/10 px-3.5 py-2.5 text-[0.82rem] font-medium text-danger">
+          {saveError}
+        </p>
+      ) : null}
 
       {loading && channels.length === 0 ? (
         <div className="mx-4 flex flex-col gap-2.5">

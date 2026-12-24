@@ -399,6 +399,66 @@ export async function runBossReport(input: BossReportRunInput): Promise<BossRepo
   return mapResult(input.key, res.data)
 }
 
+/** Sunucunun tek istekte döndürdüğü en çok satır (bulut `FIXED_REPORT_MAX_ROWS`). */
+export const BOSS_REPORT_ROW_CAP = 3000
+
+/** Kalan satırlar yalnız stok raporlarında sayfa sayfa istenebilir (satış / muhasebe uçları sayfalamaz). */
+export function bossReportSupportsPaging(area: BossReportArea): boolean {
+  return area === 'stock'
+}
+
+const EXTRA_PAGE_SIZE = 400
+
+/**
+ * Satır sınırına takılan stok raporunda `offset`ten sonraki satırları getirir (en çok `maxPages` istek).
+ * Hata durumunda fırlatır; çağıran ekranda nedenini gösterir.
+ */
+export async function fetchBossReportMoreRows(
+  input: BossReportRunInput,
+  columns: BossReportColumn[],
+  offset: number,
+  maxPages = 5,
+): Promise<{ rows: BossReportRow[]; totalRowCount: number }> {
+  if (!bossReportSupportsPaging(input.area)) return { rows: [], totalRowCount: offset }
+  if (!readNativeSession()?.token) throw new Error('Oturum bulunamadı.')
+  const filters = Object.fromEntries(
+    Object.entries(input.filters ?? {}).filter(([, v]) => v && v.trim()),
+  )
+  const out: BossReportRow[] = []
+  let total = offset
+  let cursor = offset
+  for (let i = 0; i < maxPages; i++) {
+    const page = Math.floor(cursor / EXTRA_PAGE_SIZE)
+    const res = await bossFetch<Record<string, unknown>>(
+      `${AREA_PATH[input.area]}/${encodeURIComponent(input.key)}/run`,
+      {
+        query: {
+          locale: locale(),
+          fromDay: isBossYmd(input.fromDay) ? input.fromDay : undefined,
+          toDay: isBossYmd(input.toDay) ? input.toDay : undefined,
+          filters: Object.keys(filters).length ? JSON.stringify(filters) : undefined,
+          page: String(page),
+          pageSize: String(EXTRA_PAGE_SIZE),
+        },
+        timeoutMs: 45_000,
+      },
+    )
+    if (!res.ok || !res.data || typeof res.data !== 'object') {
+      throw new Error(res.error || 'Kalan satırlar alınamadı.')
+    }
+    total = Number(res.data.totalRowCount) || total
+    // Sunucu son sayfadan ötesini son sayfaya çeker; istenen sayfa gelmediyse satır kalmamıştır.
+    if (Number(res.data.page ?? page) !== page) break
+    const pageRows = mapRows(res.data.rows).map((r) => liraRow(columns, r))
+    const fresh = pageRows.slice(cursor - page * EXTRA_PAGE_SIZE)
+    if (fresh.length === 0) break
+    out.push(...fresh)
+    cursor += fresh.length
+    if (cursor >= total) break
+  }
+  return { rows: out, totalRowCount: Math.max(total, cursor) }
+}
+
 // ── Sayı / tarih ayrıştırma (panel görüntü metinleri) ─────────────────────────
 
 /** "1.234,50" / "%12,5" / "12 adet" → sayı. */
@@ -667,6 +727,16 @@ export function previousBossRange(range: BossRange): { from: string; to: string 
   const len = daysBetweenYmd(range.from, range.to) + 1
   const to = addDaysYmd(range.from, -1)
   return { from: addDaysYmd(to, -(len - 1)), to }
+}
+
+/** Geçen yılın aynı günleri (29 Şubat → 28 Şubat). */
+export function yearAgoBossRange(range: { from: string; to: string }): { from: string; to: string } {
+  const shift = (ymd: string) => {
+    const p = parseBossYmd(ymd)
+    if (!p) return ymd
+    return ymdFromParts(p.year - 1, p.month, Math.min(p.day, daysInMonth(p.year - 1, p.month)))
+  }
+  return { from: shift(range.from), to: shift(range.to) }
 }
 
 function fmtDay(ymd: string, withYear: boolean): string {

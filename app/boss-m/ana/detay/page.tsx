@@ -32,7 +32,6 @@ const FALLBACK: AnaDashboardData = {
   restaurantName: '',
   dayDigest: emptyAnaDayDigest(),
   ownerBrief: emptyOwnerBrief(),
-  kpis: [],
   revenueTrend: [],
   channelShares: [],
   platforms: [],
@@ -323,7 +322,7 @@ function Detail() {
             <Empty text="Bu gün için gider kaydı yok." />
           )}
           <ListGroup className="mx-4">
-            <ListRow title="Gider hareketleri" subtitle="Kasa defterinde tek tek gör" href="/boss-m/kasa/hareket?type=gider" />
+            <ListRow title="Gider hareketleri" subtitle="Kasa defterinde tek tek gör" href="/boss-m/kasa/hareketler?type=gider" />
           </ListGroup>
           <ReportLink area="accounting" report="expenses" label="Genel giderler raporu" />
         </>

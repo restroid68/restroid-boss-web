@@ -5,7 +5,6 @@ import { ChevronRight } from 'lucide-react'
 import { Card, Delta, Pill } from '@/components/boss/ui'
 import { OZET_CACHE_KEY } from '@/components/boss/ana/ozet'
 import { useBossLoad } from '@/hooks/use-boss-load'
-import { ANA_KPIS } from '@/lib/boss-mock'
 import { emptyAnaDayDigest } from '@/lib/boss-day-digest'
 import { emptyOwnerBrief, loadAnaDashboard, type AnaDashboardData } from '@/lib/boss-p0-data'
 import { bossTodayYmd } from '@/lib/boss-wall-clock'
@@ -14,7 +13,6 @@ const EMPTY: AnaDashboardData = {
   restaurantName: '',
   dayDigest: emptyAnaDayDigest(),
   ownerBrief: emptyOwnerBrief(),
-  kpis: ANA_KPIS.map((k) => ({ ...k, value: '—' })),
   revenueTrend: [],
   channelShares: [],
   platforms: [],

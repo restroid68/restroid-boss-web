@@ -1,23 +1,30 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { BarChart2, ChevronLeft, ChevronRight, Clock, Package, Scale, ShoppingBag, Users } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
+import { BossMShareButton } from '@/components/boss/rapor/BossMShareButton'
 import {
   Bone,
   Card,
   CardHead,
   ListGroup,
   ListRow,
-  MiniBars,
   Pill,
   SectionTitle,
   TONE_TEXT,
   type BossTone,
 } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
-import { loadSahipPage } from '@/lib/boss-page-data'
+import {
+  SAHIP_MAX_MONTHS,
+  SAHIP_MONTH_STEP,
+  loadSahipPage,
+  type SahipMonth,
+  type SahipPageData,
+} from '@/lib/boss-page-data'
+import { shareBossText, type BossShareOutcome } from '@/lib/boss-share'
 import { cn } from '@/lib/utils'
 
 function Stat({
@@ -42,33 +49,137 @@ function Stat({
   )
 }
 
-const amountOf = (label: string) => parseInt(label.replace(/\D/g, ''), 10) || 0
 /** «Aralık 2026» → «Ara» */
 const shortMonth = (label: string) => label.trim().slice(0, 3)
 
+/** Aylık çubuklar: eksi değer (zarar) taban çizgisinin altına, kırmızı çizilir. */
+function MonthBars({
+  points,
+  highlight,
+  height = 96,
+}: {
+  points: Array<{ key: string; label: string; value: number }>
+  highlight: string
+  height?: number
+}) {
+  const maxPos = Math.max(0, ...points.map((p) => p.value))
+  const maxNeg = Math.max(0, ...points.map((p) => -p.value))
+  const span = maxPos + maxNeg || 1
+  const negPct = (maxNeg / span) * 100
+  const posPct = 100 - negPct
+  return (
+    <div>
+      <div className="flex gap-[3px]" style={{ height }}>
+        {points.map((p) => {
+          const on = p.key === highlight
+          const size = Math.max(2, (Math.abs(p.value) / span) * 100)
+          return (
+            <div key={p.key} className="relative h-full min-w-0 flex-1">
+              {p.value < 0 ? (
+                <div
+                  className={cn('absolute inset-x-0 rounded-b-[0.28rem]', on ? 'bg-danger' : 'bg-danger/35')}
+                  style={{ top: `${posPct}%`, height: `${size}%` }}
+                />
+              ) : (
+                <div
+                  className={cn(
+                    'absolute inset-x-0 rounded-t-[0.28rem]',
+                    p.value === 0 ? 'bg-surface-2' : on ? 'bg-primary' : 'bg-primary/25',
+                  )}
+                  style={{ bottom: `${negPct}%`, height: `${p.value === 0 ? 2 : size}%` }}
+                />
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <div className="mt-1.5 flex gap-[3px]">
+        {points.map((p) => (
+          <span
+            key={p.key}
+            className="min-w-0 flex-1 overflow-visible whitespace-nowrap text-center text-[0.6rem] text-muted-foreground"
+          >
+            {p.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const EMPTY: SahipPageData = { months: [], span: SAHIP_MONTH_STEP, hasOlder: false, incomplete: false, source: 'mock' }
+
+function fmtPct(n: number): string {
+  return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(n))
+}
+
+function monthShareText(m: SahipMonth, delta: string | null): string {
+  const lines = [
+    `Aylık rapor · ${m.month}`,
+    `Ciro: ${m.ciro}${delta ? ` (geçen aya göre ${delta})` : ''}`,
+    `Maliyet: ${m.maliyet}${m.ciroValue > 0 && m.maliyetValue > 0 ? ` (cironun %${fmtPct((m.maliyetValue / m.ciroValue) * 100)} kadarı)` : ''}`,
+    `Tahmini kâr: ${m.karProxy}`,
+    `Personel gideri: ${m.personelGider}`,
+    `Kapanan vardiya: ${m.closedShifts}`,
+    m.shortageValue > 0.009 ? `Kasa açığı: ${m.kasaShortage}` : '',
+    m.surplusValue > 0.009 ? `Kasa fazlası: ${m.kasaSurplus}` : '',
+  ]
+  return lines.filter(Boolean).join('\n').replace(/\u00A0/g, ' ')
+}
+
 export default function BossMSahipRaporPage() {
-  // Örnek ay yok — yalnızca sunucudan gelen dönemler
-  const { data: page, loading } = useBossLoad(loadSahipPage, {
-    months: [],
-    source: 'mock',
-  })
+  // Önce son 4 ay; daha eskisi yalnız kullanıcı isteyince çekilir (en çok 12 ay).
+  const [span, setSpan] = useState(SAHIP_MONTH_STEP)
+  const loader = useCallback(() => loadSahipPage(span), [span])
+  const {
+    data: fresh,
+    loading,
+    reload,
+  } = useBossLoad(loader, EMPTY, { cacheKey: `page:sahip-aylik:${span}` })
+
+  // Daha eski aylar yüklenirken ekrandaki aylar yerinde kalır.
+  const kept = useRef<SahipPageData | null>(null)
+  if (fresh.months.length) kept.current = fresh
+  const page = fresh.months.length ? fresh : (kept.current ?? fresh)
+  const loadingOlder = loading && span > page.span
+
   const months = page.months
   const [monthIdx, setMonthIdx] = useState(0)
   const idx = Math.min(monthIdx, Math.max(0, months.length - 1))
   const data = months.length ? months[idx] : null
+  const atOldest = idx >= months.length - 1
+  const canLoadOlder = page.hasOlder && span < SAHIP_MAX_MONTHS && !loadingOlder
+
+  function loadOlder(advance: boolean) {
+    setSpan((v) => Math.min(SAHIP_MAX_MONTHS, v + SAHIP_MONTH_STEP))
+    // Yeni aylar gelince bir önceki aya geçilir (o zamana dek son ay ekranda kalır).
+    if (advance) setMonthIdx(idx + 1)
+  }
 
   // Eğilim: en eski solda, en yeni sağda
   const chrono = [...months].reverse()
-  const ciroPoints = chrono.map((r) => ({ label: shortMonth(r.month), value: amountOf(r.ciro) }))
-  const karPoints = chrono.map((r) => ({ label: shortMonth(r.month), value: amountOf(r.karProxy) }))
+  const ciroPoints = chrono.map((r) => ({ key: r.ym, label: shortMonth(r.month), value: r.ciroValue }))
+  const karPoints = chrono.map((r) => ({ key: r.ym, label: shortMonth(r.month), value: r.karValue }))
 
-  // "+%2.9" → "+%2,9": ondalık ayırıcı virgül
-  const delta = data?.ciroDelta?.replace(/(\d)\.(\d)/, '$1,$2')
-  const deltaTone: BossTone = delta?.startsWith('+') ? 'good' : delta?.startsWith('-') ? 'bad' : 'neutral'
+  const delta =
+    data && data.ciroDeltaPct != null ? `${data.ciroDeltaPct >= 0 ? '+' : '-'}%${fmtPct(data.ciroDeltaPct)}` : null
+  const deltaTone: BossTone =
+    data?.ciroDeltaPct == null || Math.abs(data.ciroDeltaPct) < 0.05 ? 'neutral' : data.ciroDeltaPct > 0 ? 'good' : 'bad'
+  const karTone: BossTone = !data || Math.abs(data.karValue) < 0.5 ? 'neutral' : data.karValue > 0 ? 'good' : 'bad'
+
+  async function shareMonth(): Promise<BossShareOutcome> {
+    if (!data) return 'failed'
+    return shareBossText(`Aylık rapor · ${data.month}`, monthShareText(data, delta))
+  }
 
   return (
     <main className="flex flex-col gap-3 pb-8">
-      <BossMPageHeader title="Aylık rapor" subtitle="Ciro, maliyet ve tahmini kâr" showBack />
+      <BossMPageHeader
+        title="Aylık rapor"
+        subtitle="Ciro, maliyet ve tahmini kâr"
+        showBack
+        trailing={<BossMShareButton onShare={shareMonth} disabled={!data} />}
+      />
 
       {loading && !data ? (
         <div className="flex flex-col gap-2.5 px-4">
@@ -87,12 +198,15 @@ export default function BossMSahipRaporPage() {
           <div className="flex items-center gap-2 px-4">
             <button
               type="button"
-              aria-label="Önceki ay"
-              onClick={() => setMonthIdx(Math.min(idx + 1, months.length - 1))}
-              disabled={idx >= months.length - 1}
+              aria-label={atOldest && canLoadOlder ? 'Daha eski ayları yükle' : 'Önceki ay'}
+              onClick={() => {
+                if (!atOldest) setMonthIdx(idx + 1)
+                else if (canLoadOlder) loadOlder(true)
+              }}
+              disabled={atOldest && !canLoadOlder}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card text-foreground shadow-[var(--boss-shadow-card)] active:bg-surface-2 disabled:opacity-35"
             >
-              <ChevronLeft size={20} />
+              <ChevronLeft size={20} className={loadingOlder && atOldest ? 'animate-pulse' : undefined} />
             </button>
             <p className="flex-1 text-center text-[1.05rem] font-semibold text-foreground">{data.month}</p>
             <button
@@ -105,6 +219,21 @@ export default function BossMSahipRaporPage() {
               <ChevronRight size={20} />
             </button>
           </div>
+
+          {page.incomplete ? (
+            <div role="alert" className="mx-4 flex items-center gap-3 rounded-2xl bg-warning/10 px-4 py-3">
+              <p className="min-w-0 flex-1 text-[0.82rem] font-medium text-warning">
+                Bazı ayların verisi alınamadı; liste eksik olabilir.
+              </p>
+              <button
+                type="button"
+                onClick={() => void reload()}
+                className="h-9 !min-h-9 shrink-0 rounded-full bg-card px-3.5 text-[0.8rem] font-semibold text-foreground active:bg-surface-2"
+              >
+                Tekrar dene
+              </button>
+            </div>
+          ) : null}
 
           <div className="px-4">
             <Card href="/boss-m/raporlar/goruntule?alan=orders&rapor=summary">
@@ -125,20 +254,20 @@ export default function BossMSahipRaporPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 px-4">
-            <Stat label="Maliyet" value={data.maliyet} sub={/\d/.test(data.maliyetRatio) ? `Cironun %${data.maliyetRatio.replace('%', '').replace('.', ',')} kadarı` : undefined} />
-            <Stat label="Tahmini kâr" value={data.karProxy} tone="good" />
+            <Stat
+              label="Maliyet"
+              value={data.maliyet}
+              sub={
+                data.ciroValue > 0 && data.maliyetValue > 0
+                  ? `Cironun %${fmtPct((data.maliyetValue / data.ciroValue) * 100)} kadarı`
+                  : undefined
+              }
+            />
+            <Stat label="Tahmini kâr" value={data.karProxy} tone={karTone} sub={data.karValue < -0.5 ? 'Zarar' : undefined} />
             <Stat label="Personel gideri" value={data.personelGider} sub="Maaş ve prim" />
             <Stat label="Kapanan vardiya" value={String(data.closedShifts)} sub="Nakit teslimi" />
-            <Stat
-              label="Kasa açığı"
-              value={data.kasaShortage}
-              tone={amountOf(data.kasaShortage) > 0 ? 'bad' : 'neutral'}
-            />
-            <Stat
-              label="Kasa fazlası"
-              value={data.kasaSurplus}
-              tone={amountOf(data.kasaSurplus) > 0 ? 'warn' : 'neutral'}
-            />
+            <Stat label="Kasa açığı" value={data.kasaShortage} tone={data.shortageValue > 0.009 ? 'bad' : 'neutral'} />
+            <Stat label="Kasa fazlası" value={data.kasaSurplus} tone={data.surplusValue > 0.009 ? 'warn' : 'neutral'} />
           </div>
 
           {/* Eğilim — yalnızca birden çok gerçek dönem varsa */}
@@ -146,13 +275,24 @@ export default function BossMSahipRaporPage() {
             <div className="flex flex-col gap-2.5 px-4">
               <Card>
                 <CardHead title="Ciro" hint={`Son ${months.length} ay`} />
-                <MiniBars points={ciroPoints} highlight={shortMonth(data.month)} />
+                <MonthBars points={ciroPoints} highlight={data.ym} />
               </Card>
               <Card>
                 <CardHead title="Tahmini kâr" hint={`Son ${months.length} ay`} />
-                <MiniBars points={karPoints} highlight={shortMonth(data.month)} />
+                <MonthBars points={karPoints} highlight={data.ym} />
               </Card>
             </div>
+          ) : null}
+
+          {page.hasOlder && span < SAHIP_MAX_MONTHS ? (
+            <button
+              type="button"
+              disabled={loadingOlder}
+              onClick={() => loadOlder(false)}
+              className="mx-4 flex h-12 items-center justify-center rounded-2xl bg-card text-[0.9rem] font-semibold text-primary active:bg-surface-2 disabled:opacity-50"
+            >
+              {loadingOlder ? 'Yükleniyor…' : 'Daha eski ayları göster'}
+            </button>
           ) : null}
 
           <section className="flex flex-col pt-1">

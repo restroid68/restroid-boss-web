@@ -36,7 +36,7 @@ export function BossMSwitch({
     >
       <span
         className={cn(
-          'pointer-events-none absolute top-1/2 h-[1.5rem] w-[1.5rem] -translate-y-1/2 rounded-full bg-card shadow-[0_1px_3px_rgba(16,24,40,0.25)] transition-[left]',
+          'pointer-events-none absolute top-1/2 h-[1.5rem] w-[1.5rem] -translate-y-1/2 rounded-full boss-switch-knob transition-[left]',
           checked ? 'left-[calc(100%-1.7rem)]' : 'left-[0.2rem]',
         )}
       />

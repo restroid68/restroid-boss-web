@@ -79,9 +79,12 @@ const INVERSE_SUMMARY_KEYS = new Set(['discount', 'comp', 'loss', 'cancel', 'was
 export function SummaryCards({
   cards,
   previous,
+  previousLabel = 'önceki',
 }: {
   cards: BossReportSummaryCard[]
   previous?: BossReportSummaryCard[] | null
+  /** Kıyas değerinin önündeki sözcük: «önceki» / «geçen yıl». */
+  previousLabel?: string
 }) {
   if (!cards.length) return null
   const prevByKey = new Map((previous ?? []).map((c) => [c.key, c]))
@@ -123,7 +126,7 @@ export function SummaryCards({
             {prev ? (
               <p className="mt-1 flex items-center justify-end gap-1.5 text-[0.72rem] text-muted-foreground">
                 <DeltaBadge pct={pct} inverse={INVERSE_SUMMARY_KEYS.has(c.key)} />
-                <span className="truncate">önceki {prev.value}</span>
+                <span className="truncate">{previousLabel} {prev.value}</span>
               </p>
             ) : null}
           </div>

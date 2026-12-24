@@ -7,8 +7,11 @@ import {
   ArrowUpCircle,
   Building2,
   CreditCard,
+  Check,
   Inbox,
   List as ListIcon,
+  Pencil,
+  Trash2,
   MinusCircle,
   Plus,
   Receipt,
@@ -17,17 +20,18 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { BossMBottomSheet } from '@/components/boss/BossMBottomSheet'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMSkeletonCard, BossMSkeletonList } from '@/components/boss/BossMSkeleton'
-import { BossMSearchCreate } from '@/components/boss/BossMSearchCreate'
-import { ListGroup, ListRow, SectionTitle, TONE_SOFT, UpdatedAt, type BossTone } from '@/components/boss/ui'
+import { ListGroup, ListRow, SectionTitle, Segmented, TONE_SOFT, UpdatedAt, type BossTone } from '@/components/boss/ui'
 import type { Account } from '@/lib/boss-mock'
 import { loadKasaDashboard } from '@/lib/boss-p0-data'
 import { DEFAULT_HAREKET_FILTERS, fetchHareketler, hareketTitle, type HareketItem } from '@/lib/boss-hareketler'
 import { onNativeSession, readNativeSession } from '@/lib/boss-bridge'
 import { formatBossDateTime } from '@/lib/boss-wall-clock'
-import { createFinanceAccount } from '@/lib/boss-page-data'
+import { createFinanceAccount, deleteFinanceAccount, renameFinanceAccount } from '@/lib/boss-page-data'
 import { formatMoneyTR, liraTR, parseDisplayMoneyTR, withCurrencyTR } from '@/lib/boss-money'
 import { bossHaptic } from '@/lib/boss-haptic'
 import { useBossLoad } from '@/hooks/use-boss-load'
@@ -42,8 +46,14 @@ const accountIcons: Record<Account['type'], LucideIcon> = {
 const ACCOUNT_KIND: Record<Account['type'], string> = {
   cash: 'Nakit kasa',
   bank: 'Banka hesabı',
-  pos: 'Kart cihazı',
+  pos: 'Kredi kartı',
 }
+
+/** Panelin kabul ettiği hesap türleri (`POST /api/accounting/accounts`). */
+type NewAccountType = 'cash' | 'bank' | 'card'
+
+const INPUT_CLASS =
+  'h-12 w-full min-w-0 rounded-xl bg-card px-3.5 text-[0.95rem] text-foreground outline-none ring-1 ring-border placeholder:text-muted-foreground/70 focus:ring-2 focus:ring-primary/45'
 
 const ACTIONS: Array<{ key: string; label: string; icon: LucideIcon; tone: BossTone }> = [
   { key: 'giris', label: 'Para girişi', icon: ArrowDownCircle, tone: 'good' },
@@ -136,9 +146,20 @@ export default function BossMCashPage() {
   )
   const accounts = data.accounts
   const [selectedId, setSelectedId] = useState<string>('')
+  const router = useRouter()
   const [showNewAccount, setShowNewAccount] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newType, setNewType] = useState<NewAccountType>('cash')
   const [addingAccount, setAddingAccount] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
+  /** Hızlı işlem: birden çok hesap varsa önce hesap seçilir. `''` = tür seçilmeden «Gelir / gider ekle». */
+  const [pickFor, setPickFor] = useState<string | null>(null)
+  const [manageOpen, setManageOpen] = useState(false)
+  const [editing, setEditing] = useState<Account | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editBusy, setEditBusy] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const activeId =
     (selectedId && accounts.some((a) => a.id === selectedId) ? selectedId : accounts[0]?.id) || ''
@@ -150,14 +171,27 @@ export default function BossMCashPage() {
     })
   }, [accounts])
 
-  async function handleAddAccount(name: string) {
+  function openNewAccount() {
+    setNewName('')
+    setNewType('cash')
+    setAddError(null)
+    setShowNewAccount(true)
+  }
+
+  async function handleAddAccount() {
+    const name = newName.trim()
+    if (!name || addingAccount) return
+    if (accounts.some((a) => a.name.trim().toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'))) {
+      setAddError('Bu adla bir hesap zaten var.')
+      return
+    }
     setAddingAccount(true)
     setAddError(null)
-    const res = await createFinanceAccount({ name, type: 'cash' })
+    const res = await createFinanceAccount({ name, type: newType })
     setAddingAccount(false)
     if (!res.ok || !res.account) {
       setAddError(res.error || 'Hesap eklenemedi')
-      return null
+      return
     }
     setData({
       accounts: [...accounts, res.account],
@@ -166,29 +200,113 @@ export default function BossMCashPage() {
     setSelectedId(res.account.id)
     setShowNewAccount(false)
     void reload()
-    return { id: res.account.id, label: res.account.name }
   }
 
-  const newAccountForm = (
-    <div className="flex flex-col gap-2 px-4">
-      <BossMSearchCreate
-        items={accounts.map((a) => ({ id: a.id, label: a.name }))}
-        valueId=""
-        placeholder={addingAccount ? 'Ekleniyor…' : 'Yeni hesap adı'}
-        onSelect={(item) => {
-          setSelectedId(item.id)
-          setShowNewAccount(false)
-        }}
-        onCreate={handleAddAccount}
-        createLabel="Hesap ekle"
-        emptyHint="Adını yazıp «Yeni ekle»ye basın"
-      />
-      {addError ? (
-        <p className="rounded-xl bg-danger/10 px-3 py-2 text-[0.84rem] text-danger" role="alert">
-          {addError}
+  function openEdit(acc: Account) {
+    setManageOpen(false)
+    setEditing(acc)
+    setEditName(acc.name)
+    setEditError(null)
+    setConfirmDelete(false)
+  }
+
+  async function handleRename() {
+    if (!editing || editBusy) return
+    const name = editName.trim()
+    if (!name) {
+      setEditError('Hesap adı boş olamaz.')
+      return
+    }
+    if (name === editing.name) {
+      setEditing(null)
+      return
+    }
+    setEditBusy(true)
+    setEditError(null)
+    const res = await renameFinanceAccount(editing.id, name)
+    setEditBusy(false)
+    if (!res.ok) {
+      setEditError(res.error || 'Hesap adı değiştirilemedi.')
+      return
+    }
+    setData({ accounts: accounts.map((a) => (a.id === editing.id ? { ...a, name } : a)), source: 'api' })
+    setEditing(null)
+    void reload()
+  }
+
+  async function handleDelete() {
+    if (!editing || editBusy) return
+    if (!confirmDelete) {
+      setConfirmDelete(true)
+      return
+    }
+    setEditBusy(true)
+    setEditError(null)
+    const res = await deleteFinanceAccount(editing.id)
+    setEditBusy(false)
+    if (!res.ok) {
+      setConfirmDelete(false)
+      setEditError(res.error || 'Hesap silinemedi.')
+      return
+    }
+    setData({ accounts: accounts.filter((a) => a.id !== editing.id), source: 'api' })
+    setEditing(null)
+    void reload()
+  }
+
+  const newAccountSheet = (
+    <BossMBottomSheet
+      open={showNewAccount}
+      title="Yeni hesap"
+      compact
+      onClose={() => setShowNewAccount(false)}
+      footer={
+        <button
+          type="button"
+          disabled={!newName.trim() || addingAccount}
+          onClick={() => void handleAddAccount()}
+          className="min-h-[3rem] w-full rounded-xl bg-primary text-[0.95rem] font-semibold text-primary-foreground disabled:opacity-50"
+        >
+          {addingAccount ? 'Ekleniyor…' : 'Hesabı ekle'}
+        </button>
+      }
+    >
+      <div className="flex flex-col gap-3 pb-1">
+        <div>
+          <p className="boss-eyebrow mb-1.5 px-1">Hesap türü</p>
+          <Segmented<NewAccountType>
+            value={newType}
+            onChange={setNewType}
+            options={[
+              { id: 'cash', label: 'Nakit' },
+              { id: 'bank', label: 'Banka' },
+              { id: 'card', label: 'Kredi kartı' },
+            ]}
+          />
+        </div>
+        <div>
+          <label htmlFor="kasa-yeni-hesap" className="boss-eyebrow mb-1.5 block px-1">
+            Hesap adı
+          </label>
+          <input
+            id="kasa-yeni-hesap"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value.slice(0, 60))}
+            placeholder={newType === 'cash' ? 'Örn. Yedek kasa' : newType === 'bank' ? 'Örn. İş Bankası vadesiz' : 'Örn. Şirket kartı'}
+            autoComplete="off"
+            className={INPUT_CLASS}
+          />
+        </div>
+        <p className="px-1 text-[0.76rem] leading-snug text-muted-foreground">
+          Hesap sıfır bakiyeyle açılır. Açılış bakiyesi ve banka bilgileri panelden girilir.
         </p>
-      ) : null}
-    </div>
+        {addError ? (
+          <p className="rounded-xl bg-danger/10 px-3 py-2 text-[0.84rem] text-danger" role="alert">
+            {addError}
+          </p>
+        ) : null}
+      </div>
+    </BossMBottomSheet>
   )
 
   if (loading) {
@@ -209,9 +327,17 @@ export default function BossMCashPage() {
         <BossMEmptyState
           icon={Inbox}
           title="Henüz hesap yok"
-          description="İlk kasa veya banka hesabınızı aşağıdan ekleyin."
+          description="İlk kasa veya banka hesabınızı ekleyin."
         />
-        {newAccountForm}
+        <button
+          type="button"
+          onClick={openNewAccount}
+          className="boss-press mx-4 flex min-h-[3.1rem] items-center justify-center gap-2 rounded-xl bg-primary text-[0.95rem] font-semibold text-primary-foreground"
+        >
+          <Plus size={19} strokeWidth={2.4} />
+          Hesap ekle
+        </button>
+        {newAccountSheet}
       </main>
     )
   }
@@ -221,8 +347,15 @@ export default function BossMCashPage() {
   const singleCurrency = currencies.size === 1
   const total = accounts.reduce((sum, a) => sum + parseDisplayMoneyTR(a.balance), 0)
   const currency = account.currency || '₺'
-  const hareketHref = (type?: string) =>
-    `/boss-m/kasa/hareket?${type ? `type=${type}&` : ''}accountId=${encodeURIComponent(activeId)}`
+  const hareketHref = (type?: string, accountId: string = activeId) =>
+    `/boss-m/kasa/hareket?${type ? `type=${type}&` : ''}accountId=${encodeURIComponent(accountId)}`
+  /** Tek hesap varsa doğrudan forma; birden çoksa önce «hangi hesap» sorulur. */
+  const startMovement = (type: string) => {
+    bossHaptic('light')
+    if (accounts.length > 1) setPickFor(type)
+    else router.push(hareketHref(type || undefined))
+  }
+  const pickAction = ACTIONS.find((a) => a.key === pickFor)
 
   return (
     <main className="flex flex-col gap-3.5 pb-8">
@@ -242,30 +375,28 @@ export default function BossMCashPage() {
           <p className="mt-0.5 text-right text-[0.8rem] text-muted-foreground">{accounts.length} hesabın toplamı</p>
         ) : null}
 
-        <Link
-          href={hareketHref()}
-          prefetch
-          onClick={() => bossHaptic('light')}
-          className="boss-press mt-4 flex min-h-[3.1rem] items-center justify-center gap-2 rounded-xl bg-primary text-[0.95rem] font-semibold text-primary-foreground"
+        <button
+          type="button"
+          onClick={() => startMovement('')}
+          className="boss-press mt-4 flex min-h-[3.1rem] w-full items-center justify-center gap-2 rounded-xl bg-primary text-[0.95rem] font-semibold text-primary-foreground"
         >
           <Plus size={19} strokeWidth={2.4} />
           Gelir / gider ekle
-        </Link>
+        </button>
 
         <div className="mt-3 grid grid-cols-4 gap-2">
           {ACTIONS.map((a) => (
-            <Link
+            <button
               key={a.key}
-              href={hareketHref(a.key)}
-              prefetch
-              onClick={() => bossHaptic('light')}
+              type="button"
+              onClick={() => startMovement(a.key)}
               className="boss-press flex flex-col items-center gap-1.5 rounded-xl py-1.5"
             >
               <span className={cn('flex h-11 w-11 items-center justify-center rounded-full', TONE_SOFT[a.tone])}>
                 <a.icon size={20} strokeWidth={2} />
               </span>
               <span className="text-center text-[0.72rem] font-medium leading-tight text-ink-soft">{a.label}</span>
-            </Link>
+            </button>
           ))}
         </div>
       </div>
@@ -273,13 +404,18 @@ export default function BossMCashPage() {
       <div>
         <SectionTitle
           action={
-            <button
-              type="button"
-              onClick={() => setShowNewAccount((v) => !v)}
-              className="!min-h-0 text-[0.8rem] font-semibold text-primary"
-            >
-              {showNewAccount ? 'Vazgeç' : 'Hesap ekle'}
-            </button>
+            <span className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setManageOpen(true)}
+                className="!min-h-0 text-[0.8rem] font-semibold text-primary"
+              >
+                Düzenle
+              </button>
+              <button type="button" onClick={openNewAccount} className="!min-h-0 text-[0.8rem] font-semibold text-primary">
+                Hesap ekle
+              </button>
+            </span>
           }
         >
           Hesaplar
@@ -300,7 +436,6 @@ export default function BossMCashPage() {
             )
           })}
         </ListGroup>
-        {showNewAccount ? <div className="mt-3">{newAccountForm}</div> : null}
       </div>
 
       <div>
@@ -329,6 +464,114 @@ export default function BossMCashPage() {
           href="/boss-m/raporlar/vardiya"
         />
       </ListGroup>
+
+      {newAccountSheet}
+
+      <BossMBottomSheet
+        open={pickFor != null}
+        title="Hangi hesap?"
+        subtitle={pickAction ? `${pickAction.label} bu hesaba işlenir` : 'Hareket bu hesaba işlenir'}
+        onClose={() => setPickFor(null)}
+      >
+        <ListGroup>
+          {accounts.map((acc) => (
+            <ListRow
+              key={acc.id}
+              icon={accountIcons[acc.type] ?? Wallet}
+              iconTone="primary"
+              title={acc.name}
+              subtitle={ACCOUNT_KIND[acc.type]}
+              value={withCurrencyTR(acc.balance, acc.currency)}
+              onClick={() => {
+                const type = pickFor || undefined
+                setPickFor(null)
+                setSelectedId(acc.id)
+                router.push(hareketHref(type, acc.id))
+              }}
+            />
+          ))}
+        </ListGroup>
+      </BossMBottomSheet>
+
+      <BossMBottomSheet
+        open={manageOpen}
+        title="Hesapları düzenle"
+        subtitle="Adını değiştirmek ya da silmek için hesabı seçin"
+        onClose={() => setManageOpen(false)}
+      >
+        <ListGroup>
+          {accounts.map((acc) => (
+            <ListRow
+              key={acc.id}
+              icon={accountIcons[acc.type] ?? Wallet}
+              iconTone="primary"
+              title={acc.name}
+              subtitle={ACCOUNT_KIND[acc.type]}
+              value={<Pencil size={17} className="text-muted-foreground" />}
+              chevron={false}
+              onClick={() => openEdit(acc)}
+            />
+          ))}
+        </ListGroup>
+      </BossMBottomSheet>
+
+      <BossMBottomSheet
+        open={editing != null}
+        title="Hesabı düzenle"
+        subtitle={editing ? ACCOUNT_KIND[editing.type] : undefined}
+        compact
+        onClose={() => (editBusy ? undefined : setEditing(null))}
+        footer={
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              disabled={editBusy}
+              onClick={() => void handleDelete()}
+              className="flex min-h-[3rem] flex-1 items-center justify-center gap-2 rounded-xl bg-danger/10 text-[0.9rem] font-semibold text-danger disabled:opacity-50"
+            >
+              <Trash2 size={17} />
+              {confirmDelete ? 'Silmeyi onayla' : 'Sil'}
+            </button>
+            <button
+              type="button"
+              disabled={editBusy || !editName.trim()}
+              onClick={() => void handleRename()}
+              className="flex min-h-[3rem] flex-[2] items-center justify-center gap-2 rounded-xl bg-primary text-[0.95rem] font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              <Check size={18} />
+              {editBusy ? 'Kaydediliyor…' : 'Kaydet'}
+            </button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3 pb-1">
+          <div>
+            <label htmlFor="kasa-hesap-adi" className="boss-eyebrow mb-1.5 block px-1">
+              Hesap adı
+            </label>
+            <input
+              id="kasa-hesap-adi"
+              value={editName}
+              onChange={(e) => {
+                setEditName(e.target.value.slice(0, 60))
+                setConfirmDelete(false)
+              }}
+              autoComplete="off"
+              className={INPUT_CLASS}
+            />
+          </div>
+          <p className="px-1 text-[0.76rem] leading-snug text-muted-foreground">
+            {confirmDelete
+              ? 'Hesap kalıcı olarak silinecek. Onaylamak için «Silmeyi onayla»ya dokunun.'
+              : 'Yalnız hiç hareketi olmayan hesap silinebilir. Hesap türü ve banka bilgileri panelden değiştirilir.'}
+          </p>
+          {editError ? (
+            <p className="rounded-xl bg-danger/10 px-3 py-2 text-[0.84rem] text-danger" role="alert">
+              {editError}
+            </p>
+          ) : null}
+        </div>
+      </BossMBottomSheet>
     </main>
   )
 }

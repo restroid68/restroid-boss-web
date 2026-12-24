@@ -16,6 +16,7 @@ import {
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMRangeBar } from '@/components/boss/rapor/BossMRangeBar'
+import { BossMShareButton } from '@/components/boss/rapor/BossMShareButton'
 import {
   DeltaBadge,
   DensityHeatmap,
@@ -31,9 +32,13 @@ import {
 } from '@/components/boss/rapor/BossMReportParts'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { bossHaptic } from '@/lib/boss-haptic'
+import { shareBossCsv, shareBossText, type BossShareOutcome } from '@/lib/boss-share'
 import {
+  BOSS_REPORT_ROW_CAP,
   bossReportId,
   bossReportRunCacheKey,
+  bossReportSupportsPaging,
+  fetchBossReportMoreRows,
   foldSearch,
   formatBossRange,
   groupableColumns,
@@ -56,6 +61,7 @@ import {
   storeBossRange,
   sumReportRows,
   toggleReportFavorite,
+  yearAgoBossRange,
   type BossRange,
   type BossReportArea,
   type BossReportCatalog,
@@ -67,6 +73,14 @@ import { cn } from '@/lib/utils'
 
 const EMPTY_CATALOG: BossReportCatalog = { reports: [], unavailable: [] }
 const PAGE_STEP = 120
+const NO_ROWS: BossReportRow[] = []
+
+type CompareMode = 'off' | 'prev' | 'year'
+
+const COMPARE_OPTIONS: Array<{ value: Exclude<CompareMode, 'off'>; label: string; chip: string; word: string }> = [
+  { value: 'prev', label: 'Önceki dönem', chip: 'Önceki dönemle', word: 'önceki' },
+  { value: 'year', label: 'Geçen yılın aynı dönemi', chip: 'Geçen yılla', word: 'geçen yıl' },
+]
 
 /** Açılışta kendiliğinden gruplanan raporlar (sütun anahtarı). */
 const DEFAULT_GROUP: Record<string, string> = {
@@ -120,12 +134,25 @@ function ReportViewer() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ReportSort | null>(null)
   const [groupKey, setGroupKey] = useState<string | null | undefined>(undefined)
-  const [compare, setCompare] = useState(false)
-  const [sheet, setSheet] = useState<null | { kind: 'filter'; key: string } | { kind: 'sort' } | { kind: 'group' }>(null)
+  const [compareMode, setCompareMode] = useState<CompareMode>('off')
+  const compare = compareMode !== 'off'
+  const [sheet, setSheet] = useState<
+    null | { kind: 'filter'; key: string } | { kind: 'sort' } | { kind: 'group' } | { kind: 'compare' }
+  >(null)
   const [favorite, setFavorite] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [toggledGroups, setToggledGroups] = useState<Set<string>>(() => new Set())
   const [limit, setLimit] = useState(PAGE_STEP)
+  const [groupLimits, setGroupLimits] = useState<Record<string, number>>({})
+  /** Satır sınırından sonra kullanıcının istediği ek satırlar (yalnız o sonuç için geçerli). */
+  const [extra, setExtra] = useState<{ of: BossReportResult; rows: BossReportRow[]; total: number } | null>(null)
+  const [moreLoading, setMoreLoading] = useState(false)
+  const [moreError, setMoreError] = useState<string | null>(null)
+
+  const resetPaging = useCallback(() => {
+    setLimit(PAGE_STEP)
+    setGroupLimits({})
+  }, [])
 
   useEffect(() => {
     if (!key) return
@@ -136,8 +163,8 @@ function ReportViewer() {
   const changeRange = useCallback((next: BossRange) => {
     setRange(next)
     storeBossRange(next)
-    setLimit(PAGE_STEP)
-  }, [])
+    resetPaging()
+  }, [resetPaging])
 
   const runInput = useMemo(
     () => ({
@@ -159,7 +186,12 @@ function ReportViewer() {
     cacheKey: key ? bossReportRunCacheKey(runInput) : undefined,
   })
 
-  const prevRange = useMemo(() => previousBossRange(range), [range])
+  const prevRange = useMemo(
+    () => (compareMode === 'year' ? yearAgoBossRange(range) : previousBossRange(range)),
+    [range, compareMode],
+  )
+  const compareOption = COMPARE_OPTIONS.find((o) => o.value === compareMode) ?? null
+  const prevWord = compareOption?.word ?? 'önceki'
   const canCompare = usesDateRange
   const prevInput = useMemo(
     () => ({ area, key, fromDay: prevRange.from, toDay: prevRange.to, filters }),
@@ -177,7 +209,20 @@ function ReportViewer() {
   const prevResult = compare && canCompare ? previous : null
 
   const columns = result?.columns ?? []
-  const allRows = result?.rows ?? []
+  const baseRows = result?.rows ?? NO_ROWS
+  const extraRows = extra && extra.of === result ? extra.rows : NO_ROWS
+  const allRows = useMemo(
+    () => (extraRows.length ? [...baseRows, ...extraRows] : baseRows),
+    [baseRows, extraRows],
+  )
+  const totalRowCount = Math.max(
+    extra && extra.of === result ? extra.total : (result?.totalRowCount ?? 0),
+    allRows.length,
+  )
+  const remaining = totalRowCount - allRows.length
+  const canFetchMore = remaining > 0 && bossReportSupportsPaging(area)
+  // Satış / muhasebe uçları sınırı aşan satırları saymadan keser: tam sınırda gelen liste eksik olabilir.
+  const truncated = remaining > 0 || (!bossReportSupportsPaging(area) && baseRows.length >= BOSS_REPORT_ROW_CAP)
   const primary = useMemo(() => primaryColumn(columns), [columns])
   const metric = useMemo(() => metricColumn(columns), [columns])
   const groupCols = useMemo(() => groupableColumns(columns, allRows), [columns, allRows])
@@ -270,7 +315,68 @@ function ReportViewer() {
       else delete next[k]
       return next
     })
-    setLimit(PAGE_STEP)
+    resetPaging()
+  }
+
+  async function loadMoreRows() {
+    if (!result || moreLoading) return
+    bossHaptic('light')
+    setMoreLoading(true)
+    setMoreError(null)
+    try {
+      const more = await fetchBossReportMoreRows(runInput, columns, allRows.length)
+      setExtra((prev) => ({
+        of: result,
+        rows: [...(prev && prev.of === result ? prev.rows : []), ...more.rows],
+        total: more.rows.length ? more.totalRowCount : allRows.length,
+      }))
+    } catch (e) {
+      setMoreError(e instanceof Error && e.message ? e.message : 'Kalan satırlar alınamadı.')
+    } finally {
+      setMoreLoading(false)
+    }
+  }
+
+  /** Ekrandaki (süzülmüş / sıralanmış) satırlar CSV, özet kartları metin olarak paylaşılır. */
+  async function shareReport(): Promise<BossShareOutcome> {
+    if (!result) return 'failed'
+    const period = usesDateRange ? formatBossRange(range) : ''
+    const summaryText = [
+      title,
+      period,
+      ...result.summary.map((c) => `${c.label}: ${c.value}`),
+      ...(metric && totals[metric.key] && !result.summary.length
+        ? [`${searching ? 'Bulunan toplam' : 'Toplam'}: ${reportCellText(totals, metric)}`]
+        : []),
+    ]
+      .filter(Boolean)
+      .join('\n')
+      .replace(/\u00A0/g, ' ')
+
+    const table: string[][] = []
+    const cols = columns.filter((c) => !isMergedUnitColumn(c, columns))
+    if (cols.length && rows.length) {
+      table.push(cols.map((c) => c.label))
+      for (const r of rows) table.push(cols.map((c) => reportCellText(r, c)))
+      if (cols.some((c) => (c.kind === 'money' || c.kind === 'number') && totals[c.key])) {
+        table.push(
+          cols.map((c, i) =>
+            c.kind === 'money' || c.kind === 'number' ? reportCellText(totals, c) : i === 0 ? 'Toplam' : '',
+          ),
+        )
+      }
+    }
+    for (const s of result.sections ?? []) {
+      if (!s.columns.length || !s.rows.length) continue
+      if (table.length) table.push([])
+      if (s.title) table.push([s.title])
+      table.push(s.columns.map((c) => c.label))
+      for (const r of s.rows) table.push(s.columns.map((c) => r[c.key] ?? ''))
+      if (s.totalRow) table.push(s.columns.map((c, i) => s.totalRow?.[c.key] || (i === 0 ? 'Toplam' : '')))
+    }
+    if (!table.length) return shareBossText(title, summaryText)
+    const stamp = usesDateRange ? (range.from === range.to ? range.from : `${range.from}_${range.to}`) : ''
+    return shareBossCsv(`${title} ${stamp}`.trim(), table, { title, text: summaryText })
   }
 
   if (!key) {
@@ -282,7 +388,15 @@ function ReportViewer() {
     )
   }
 
-  const rowProps = { columns, primary, metric, metricMax, prevByPrimary, comparing: Boolean(prevResult) }
+  const rowProps = {
+    columns,
+    primary,
+    metric,
+    metricMax,
+    prevByPrimary,
+    comparing: Boolean(prevResult),
+    prevWord,
+  }
 
   return (
     <main className="flex flex-col gap-3 pb-8">
@@ -291,6 +405,7 @@ function ReportViewer() {
         showBack
         trailing={
           <div className="flex items-center gap-1">
+            <BossMShareButton onShare={shareReport} disabled={!result || loading} />
             <button
               type="button"
               aria-label="Yenile"
@@ -326,7 +441,7 @@ function ReportViewer() {
           <BossMRangeBar value={range} onChange={changeRange} />
           <p className="px-5 text-[0.76rem] text-muted-foreground">
             {formatBossRange(range)}
-            {prevResult ? ` · önceki dönem: ${formatBossRange(prevRange)}` : ''}
+            {prevResult ? ` · ${compareMode === 'year' ? 'geçen yıl' : 'önceki dönem'}: ${formatBossRange(prevRange)}` : ''}
           </p>
         </div>
       ) : (
@@ -339,7 +454,7 @@ function ReportViewer() {
             value={query}
             onChange={(v) => {
               setQuery(v)
-              setLimit(PAGE_STEP)
+              resetPaging()
             }}
             placeholder={primary && primary.key !== 'type' ? `${primary.label} ara…` : 'Raporda ara…'}
             className="mx-4"
@@ -384,23 +499,15 @@ function ReportViewer() {
               onClear={() => setSort(null)}
             />
             {canCompare ? (
-              <button
-                type="button"
-                aria-pressed={compare}
-                onClick={() => {
-                  bossHaptic('selection')
-                  setCompare((v) => !v)
-                }}
-                className={cn(
-                  'flex h-10 !min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[0.82rem] font-semibold',
-                  compare
-                    ? 'bg-primary/10 text-primary'
-                    : 'bg-card text-ink-soft shadow-[var(--boss-shadow-card)]',
-                )}
-              >
-                <GitCompareArrows size={15} className={prevLoading && compare ? 'animate-pulse' : undefined} />
-                Önceki dönemle kıyasla
-              </button>
+              <span className={prevLoading && compare ? 'animate-pulse' : undefined}>
+                <ToolChip
+                  icon={GitCompareArrows}
+                  label={compareOption?.chip ?? 'Kıyasla'}
+                  active={compare}
+                  onClick={() => setSheet({ kind: 'compare' })}
+                  onClear={() => setCompareMode('off')}
+                />
+              </span>
             ) : null}
           </div>
         </div>
@@ -434,7 +541,7 @@ function ReportViewer() {
         </div>
       ) : result ? (
         <div className={cn('flex flex-col gap-3 transition-opacity', loading && 'opacity-60')}>
-          <SummaryCards cards={result.summary} previous={prevResult?.summary} />
+          <SummaryCards cards={result.summary} previous={prevResult?.summary} previousLabel={prevWord} />
 
           {result.density ? <DensityHeatmap density={result.density} /> : null}
 
@@ -459,7 +566,7 @@ function ReportViewer() {
                   <p className="boss-eyebrow">
                     {groups ? `${groups.length} grup · ` : ''}
                     {rows.length} kayıt
-                    {result.totalRowCount > allRows.length ? ` (ilk ${allRows.length})` : ''}
+                    {truncated && !searching ? ` (ilk ${allRows.length})` : ''}
                   </p>
                   {metric && totals[metric.key] ? (
                     <p className="text-[0.76rem] text-muted-foreground">
@@ -531,7 +638,7 @@ function ReportViewer() {
                           </button>
                           {open ? (
                             <div className="divide-y divide-border/70 border-t border-border/70">
-                              {g.items.slice(0, limit).map((r, i) => {
+                              {g.items.slice(0, groupLimits[g.name] ?? PAGE_STEP).map((r, i) => {
                                 const id = `${g.name}|${i}|${r[primary?.key ?? ''] ?? ''}`
                                 return (
                                   <ReportRow
@@ -544,6 +651,20 @@ function ReportViewer() {
                                   />
                                 )
                               })}
+                              {g.items.length > (groupLimits[g.name] ?? PAGE_STEP) ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setGroupLimits((prev) => ({
+                                      ...prev,
+                                      [g.name]: (prev[g.name] ?? PAGE_STEP) + PAGE_STEP,
+                                    }))
+                                  }
+                                  className="flex h-12 w-full items-center justify-center text-[0.88rem] font-semibold text-primary active:bg-surface-2"
+                                >
+                                  {Math.min(PAGE_STEP, g.items.length - (groupLimits[g.name] ?? PAGE_STEP))} kayıt daha göster
+                                </button>
+                              ) : null}
                             </div>
                           ) : null}
                         </div>
@@ -576,6 +697,37 @@ function ReportViewer() {
                   >
                     {Math.min(PAGE_STEP, rows.length - limit)} kayıt daha göster
                   </button>
+                ) : null}
+
+                {truncated ? (
+                  <div className="mx-4 flex flex-col gap-3 rounded-2xl bg-card p-4">
+                    <p className="text-[0.84rem] leading-relaxed text-muted-foreground">
+                      <span className="font-semibold text-foreground">
+                        İlk {new Intl.NumberFormat('tr-TR').format(allRows.length)} kayıt gösteriliyor
+                        {remaining > 0 ? ` (toplam ${new Intl.NumberFormat('tr-TR').format(totalRowCount)})` : ''}.
+                      </span>{' '}
+                      {canFetchMore
+                        ? 'Arama, sıralama ve paylaşım yalnız yüklenen kayıtlar üzerinde çalışır.'
+                        : usesDateRange
+                          ? 'Bu rapor tek seferde daha fazlasını göstermez. Tümünü görmek için tarih aralığını daraltın ya da süzgeç seçin.'
+                          : 'Bu rapor tek seferde daha fazlasını göstermez. Tümünü görmek için süzgeç seçin.'}
+                    </p>
+                    {canFetchMore ? (
+                      <button
+                        type="button"
+                        disabled={moreLoading}
+                        onClick={() => void loadMoreRows()}
+                        className="flex h-12 items-center justify-center rounded-2xl bg-primary/10 text-[0.9rem] font-semibold text-primary active:bg-primary/20 disabled:opacity-50"
+                      >
+                        {moreLoading ? 'Getiriliyor…' : 'Kalan kayıtları getir'}
+                      </button>
+                    ) : null}
+                    {moreError ? (
+                      <p role="alert" className="text-[0.8rem] font-medium text-danger">
+                        {moreError}
+                      </p>
+                    ) : null}
+                  </div>
                 ) : null}
 
                 <TotalsCard columns={columns} totals={totals} searching={searching} />
@@ -620,6 +772,20 @@ function ReportViewer() {
           }}
         />
       ) : null}
+      {sheet?.kind === 'compare' ? (
+        <OptionSheet
+          title="Kıyasla"
+          allLabel="Kıyaslama yok"
+          options={COMPARE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+          value={compareMode === 'off' ? '' : compareMode}
+          onClose={() => setSheet(null)}
+          onPick={(v) => {
+            bossHaptic('selection')
+            setCompareMode(v === 'prev' || v === 'year' ? v : 'off')
+            setSheet(null)
+          }}
+        />
+      ) : null}
       {sheet?.kind === 'group' ? (
         <OptionSheet
           title="Grupla"
@@ -648,6 +814,7 @@ function ReportRow({
   metricMax,
   prevByPrimary,
   comparing,
+  prevWord,
   hideKey,
   expanded,
   onToggle,
@@ -660,6 +827,7 @@ function ReportRow({
   metricMax: number
   prevByPrimary: Map<string, BossReportRow>
   comparing: boolean
+  prevWord: string
   hideKey?: string
   expanded: boolean
   onToggle: () => void
@@ -765,7 +933,7 @@ function ReportRow({
                       {reportCellText(row, c) || '—'}
                     </p>
                     {prev && numeric && prevValue ? (
-                      <p className="text-[0.7rem] tabular-nums text-muted-foreground">önceki {prevValue}</p>
+                      <p className="text-[0.7rem] tabular-nums text-muted-foreground">{prevWord} {prevValue}</p>
                     ) : null}
                   </dd>
                 </div>

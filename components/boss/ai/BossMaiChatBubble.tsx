@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Pause, Play, Square } from 'lucide-react'
+import { Copy, Pause, Play, Share2, Square } from 'lucide-react'
+import { BossMShareNotice, useBossShareNotice } from '@/components/boss/rapor/BossMShareButton'
+import { copyBossText, shareBossText } from '@/lib/boss-share'
 import { cn } from '@/lib/utils'
 import {
   pauseBossSpeech,
@@ -89,6 +91,34 @@ function SpeechControls({
   )
 }
 
+/** Yanıtı panoya kopyala / paylaş. */
+function MessageActions({ text }: { text: string }) {
+  const { notice, show } = useBossShareNotice()
+  const btn =
+    'flex h-9 w-9 !min-h-9 !min-w-9 items-center justify-center rounded-full bg-surface-2 text-ink-soft transition-colors active:bg-surface-3'
+  return (
+    <div className="mt-1.5 flex items-center gap-1.5">
+      <button
+        type="button"
+        aria-label="Yanıtı kopyala"
+        onClick={() => void copyBossText(text).then(show)}
+        className={btn}
+      >
+        <Copy size={14} strokeWidth={2} />
+      </button>
+      <button
+        type="button"
+        aria-label="Yanıtı paylaş"
+        onClick={() => void shareBossText('Restroid Asistan', text).then(show)}
+        className={btn}
+      >
+        <Share2 size={14} strokeWidth={2} />
+      </button>
+      <BossMShareNotice notice={notice} />
+    </div>
+  )
+}
+
 export function BossMaiChatBubble({ message, ttsVoice = 'device' }: BossMaiChatBubbleProps) {
   const isUser = message.role === 'user'
 
@@ -108,9 +138,12 @@ export function BossMaiChatBubble({ message, ttsVoice = 'device' }: BossMaiChatB
 
         {!isUser && message.card && <div className="mt-2 w-full">{message.card}</div>}
 
-        <div className={cn('flex items-center gap-2.5', isUser && 'flex-row-reverse')}>
+        <div className={cn('flex flex-wrap items-center gap-x-2.5', isUser && 'flex-row-reverse')}>
           {!isUser && message.text.trim() ? (
-            <SpeechControls messageId={message.id} text={message.text} voice={ttsVoice} />
+            <>
+              <SpeechControls messageId={message.id} text={message.text} voice={ttsVoice} />
+              <MessageActions text={message.text} />
+            </>
           ) : null}
           <span className="mt-1.5 px-1 text-[0.68rem] text-muted-foreground">{message.time}</span>
         </div>

@@ -8,6 +8,7 @@ import {
   Check,
   CircleSlash,
   Sparkles,
+  Trash2,
   Trophy,
   UserRound,
   Volume2,
@@ -44,21 +45,93 @@ import type {
   BossAiAskApiResult,
 } from '@/lib/boss-p0-data'
 import { useNativeIos } from '@/hooks/use-native-ios'
+import { onNativeCacheClear, onNativeSession } from '@/lib/boss-bridge'
+import {
+  bossAiHistoryScope,
+  clearBossAiHistory,
+  readBossAiHistory,
+  writeBossAiHistory,
+  type BossAiStoredMessage,
+} from '@/lib/boss-ai-history'
 
 const TTS_PREF_KEY = 'restroid_boss_ai_tts'
 
 /** Hoparlör durumu — her oturum kapalı başlar; açarken ses türü seçilir. */
 type BossTtsMode = 'off' | 'free' | 'premium'
 
-function makeTime() {
-  const now = new Date()
+function makeTime(at = Date.now()) {
+  const now = new Date(at)
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+}
+
+/** Geçmişten gelen iletide gün de yazar: bugün «14:05», önceki gün «23.12 14:05». */
+function storedTime(at: number): string {
+  if (!at) return ''
+  const d = new Date(at)
+  const now = new Date()
+  const sameDay =
+    d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
+  if (sameDay) return makeTime(at)
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')} ${makeTime(at)}`
 }
 
 let _idCounter = 100
 
+/** Geçmişten yüklenen iletilerle çakışmayan kimlik. */
 function nextId() {
-  return String(++_idCounter)
+  return `${Date.now().toString(36)}-${++_idCounter}`
+}
+
+/** Ekrandaki ileti + cihazda saklanan alanlar (kart yeniden kurulabilsin diye ham veri). */
+type PageMessage = ChatMessage & Pick<BossAiStoredMessage, 'draft' | 'analysis' | 'charts'> & { at?: number }
+
+type MessageMeta = Pick<BossAiStoredMessage, 'draft' | 'analysis' | 'charts'>
+
+/** Yeniden yüklemede taslak onaylanamaz: düğme yerine bilgi kartı gösterilir. */
+function expiredDraftCard() {
+  return (
+    <AiAlertBanner
+      message="Taslağın süresi doldu"
+      detail="Bu taslak artık onaylanamaz. İşlemi yapmak için isteği yeniden yazın."
+    />
+  )
+}
+
+function restoreMessage(m: BossAiStoredMessage): PageMessage {
+  const charts = m.charts?.length ? m.charts : undefined
+  const card = m.draft ? (
+    expiredDraftCard()
+  ) : m.analysis ? (
+    <div className="space-y-2">
+      {analysisCard(m.analysis)}
+      {charts ? chartsCard(charts) : null}
+    </div>
+  ) : charts ? (
+    chartsCard(charts)
+  ) : undefined
+  return {
+    id: m.id,
+    role: m.role,
+    text: m.text,
+    time: storedTime(m.at),
+    at: m.at,
+    card,
+    draft: m.draft,
+    analysis: m.analysis,
+    charts,
+  }
+}
+
+function toStored(m: PageMessage): BossAiStoredMessage {
+  return {
+    id: m.id,
+    role: m.role,
+    text: m.text,
+    at: m.at ?? Date.now(),
+    ...(m.draft ? { draft: true } : {}),
+    ...(m.analysis ? { analysis: m.analysis } : {}),
+    ...(m.charts?.length ? { charts: m.charts } : {}),
+  }
 }
 
 function pctLabel(v: number | null | undefined): string | undefined {
@@ -280,7 +353,7 @@ const STARTERS: Array<{ text: string; icon: LucideIcon }> = [
   { text: 'Kasada ve bankada ne kadar para var?', icon: Wallet },
 ]
 
-const WELCOME: ChatMessage = {
+const WELCOME: PageMessage = {
   id: '1',
   role: 'assistant',
   time: makeTime(),
@@ -288,7 +361,11 @@ const WELCOME: ChatMessage = {
 }
 
 export default function BossMaiPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME])
+  const [messages, setMessages] = useState<PageMessage[]>([WELCOME])
+  /** Geçmişin ait olduğu işletme + şube; yüklenmeden önce null (boş listeyle üzerine yazılmasın). */
+  const historyScopeRef = useRef<string | null>(null)
+  const [historyReady, setHistoryReady] = useState(false)
+  const [clearOpen, setClearOpen] = useState(false)
   const [thinking, setThinking] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [pendingDraft, setPendingDraft] = useState<BossAiAskApiProductDraft | null>(null)
@@ -391,7 +468,7 @@ export default function BossMaiPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, thinking, suggestions])
 
-  const appendAssistant = useCallback((text: string, card?: ReactNode) => {
+  const appendAssistant = useCallback((text: string, card?: ReactNode, meta?: MessageMeta) => {
     const id = nextId()
     setMessages((prev) => [
       ...prev,
@@ -399,12 +476,59 @@ export default function BossMaiPage() {
         id,
         role: 'assistant',
         time: makeTime(),
+        at: Date.now(),
         text,
         card,
+        ...meta,
       },
     ])
     return id
   }, [])
+
+  /** Ekranı ve bekleyen taslakları sıfırlar (geçmiş silme / işletme değişimi). */
+  const resetChat = useCallback((restored: PageMessage[] = []) => {
+    void import('@/lib/boss-speak').then(({ stopBossSpeech }) => stopBossSpeech())
+    setMessages([WELCOME, ...restored])
+    setSuggestions([])
+    setPendingDraft(null)
+    setPendingBulk(null)
+    setCanUndoBulk(false)
+  }, [])
+
+  // Geçmiş cihazdan yüklenir. Bekleyen taslaklar geri gelmez: kartları «süresi doldu» olur.
+  useEffect(() => {
+    const load = () => {
+      const scope = bossAiHistoryScope()
+      if (historyScopeRef.current === scope) return
+      const switching = historyScopeRef.current != null
+      historyScopeRef.current = scope
+      const stored = readBossAiHistory(scope).map(restoreMessage)
+      if (switching || stored.length) resetChat(stored)
+      setHistoryReady(true)
+    }
+    load()
+    // Oturum sonradan gelirse ya da işletme / şube değişirse o kapsamın geçmişi gösterilir.
+    const offSession = onNativeSession(load)
+    // Çıkış / işletme değişimi: kabuk önbelleği temizletir, ekrandaki sohbet de kapanır.
+    const offClear = onNativeCacheClear(() => {
+      clearBossAiHistory(true)
+      resetChat()
+    })
+    return () => {
+      offSession()
+      offClear()
+    }
+  }, [resetChat])
+
+  useEffect(() => {
+    const scope = historyScopeRef.current
+    // Yükleme bitmeden yazılmaz: boş başlangıç listesi kayıtlı geçmişin üzerine geçmesin.
+    if (!historyReady || scope == null) return
+    writeBossAiHistory(
+      messages.filter((m) => m.id !== WELCOME.id).map(toStored),
+      scope,
+    )
+  }, [messages, historyReady])
 
   const handleConfirmProduct = useCallback(
     async (draft: BossAiAskApiProductDraft) => {
@@ -469,10 +593,11 @@ export default function BossMaiPage() {
     async (text: string) => {
       if (thinking) return
 
-      const userMsg: ChatMessage = {
+      const userMsg: PageMessage = {
         id: nextId(),
         role: 'user',
         time: makeTime(),
+        at: Date.now(),
         text,
       }
       setMessages((prev) => [...prev, userMsg])
@@ -517,7 +642,12 @@ export default function BossMaiPage() {
             canUndoBulk && api.intent === 'product_bulk_undo' ? false : canUndoBulk,
             (label) => void handleSend(label),
           )
-          const id = appendAssistant(answer, card)
+          const id = appendAssistant(answer, card, {
+            // Onay / yanıt bekleyen taslak: yeniden yüklemede «süresi doldu» olarak gösterilir.
+            draft: Boolean((bulk && !bulk.queryOnly) || draft),
+            analysis: !bulk && !draft ? (api.analysis ?? null) : null,
+            charts: !bulk && !draft && api.charts?.length ? api.charts : undefined,
+          })
           // Taslak onayı beklenirken öneri chip'i gösterme (onay/seçenek butonlarıyla çakışır)
           if (!draft && !bulk && api.suggestions?.length) {
             setSuggestions(api.suggestions.slice(0, 3))
@@ -594,6 +724,17 @@ export default function BossMaiPage() {
         trailing={
           <>
             <BossAiTokenChip />
+            {shown.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setClearOpen(true)}
+                disabled={thinking || confirming}
+                aria-label="Sohbeti temizle"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-card text-ink-soft shadow-[var(--boss-shadow-card)] active:bg-surface-2 disabled:opacity-40"
+              >
+                <Trash2 size={18} strokeWidth={2} />
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => void toggleTts()}
@@ -705,6 +846,40 @@ export default function BossMaiPage() {
           void handleSend(cmd.prompt)
         }}
       />
+
+      <BossMBottomSheet
+        open={clearOpen}
+        title="Sohbeti temizle"
+        subtitle="Bu cihazdaki sohbet geçmişi silinir. Geri alınamaz."
+        onClose={() => setClearOpen(false)}
+        compact
+        footer={
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              onClick={() => setClearOpen(false)}
+              className="boss-press h-12 flex-1 rounded-[0.9rem] bg-surface-2 text-[0.92rem] font-semibold text-foreground"
+            >
+              Vazgeç
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearBossAiHistory(false, historyScopeRef.current ?? bossAiHistoryScope())
+                resetChat()
+                setClearOpen(false)
+              }}
+              className="boss-press h-12 flex-1 rounded-[0.9rem] bg-danger text-[0.92rem] font-semibold text-danger-foreground"
+            >
+              Temizle
+            </button>
+          </div>
+        }
+      >
+        <p className="pb-2 text-[0.86rem] leading-relaxed text-muted-foreground">
+          Sohbet yalnız bu telefonda saklanır; işletme değiştirince ya da çıkış yapınca kendiliğinden silinir.
+        </p>
+      </BossMBottomSheet>
 
       <BossMBottomSheet
         open={voiceSheetOpen}

@@ -1,6 +1,7 @@
 import BossAppearanceRoot from '@/components/boss/BossAppearanceRoot'
 import BossBridgeBootstrap from '@/components/boss/BossBridgeBootstrap'
 import BossLicenseGate from '@/components/boss/BossLicenseGate'
+import BossLoadErrorBanner from '@/components/boss/BossLoadErrorBanner'
 import BossOfflineBanner from '@/components/boss/BossOfflineBanner'
 import BossRouteTransition from '@/components/boss/BossRouteTransition'
 import BossServiceWorker from '@/components/boss/BossServiceWorker'
@@ -20,6 +21,7 @@ export default function BossMLayout({ children }: { children: React.ReactNode })
       <BossShellNav />
       <BossServiceWorker />
       <BossOfflineBanner />
+      <BossLoadErrorBanner />
       <BossLicenseGate>
         <BossScrollShell>
           <BossRouteTransition>{children}</BossRouteTransition>

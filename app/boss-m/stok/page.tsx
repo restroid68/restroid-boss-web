@@ -23,20 +23,20 @@ import {
   UpdatedAt,
   type BossTone,
 } from '@/components/boss/ui'
-import type { StokItem } from '@/lib/boss-mock'
 import { useBossLoad } from '@/hooks/use-boss-load'
-import { loadStokHub } from '@/lib/boss-page-data'
+import { liraTR } from '@/lib/boss-money'
+import {
+  EMPTY_STOK_HUB,
+  STOK_CACHE,
+  STOK_STATUS_LABEL,
+  formatStokQty,
+  loadStokHub,
+  stokInWarehouse,
+  stokQtyIn,
+  stokStatusIn,
+} from '@/lib/boss-stok-data'
 import { cn } from '@/lib/utils'
-
-const STATUS_LABEL: Record<StokItem['status'], string> = {
-  normal: 'Yeterli',
-  kritik: 'Azaldı',
-  tukendi: 'Tükendi',
-}
-
-function warehouseName(id: string, warehouses: { id: string; name: string }[]) {
-  return warehouses.find((w) => w.id === id)?.name ?? ''
-}
+import { ALL_WAREHOUSES, warehouseChipOptions } from './stok-parts'
 
 function StatCard({
   label,
@@ -69,28 +69,24 @@ function StatCard({
   )
 }
 
-const ALL_WAREHOUSES = 'Tümü'
-
 export default function BossMStokPage() {
-  const { data, loading, updatedAt, refreshing } = useBossLoad(
-    loadStokHub,
-    {
-      warehouses: [],
-      items: [],
-      kpi: { toplamDeger: '—', kritikAdet: 0, bugunFireTutar: '—', acikSayim: 0 },
-      source: 'mock',
-    },
-    { cacheKey: 'page:stok-shell', ttlMs: 45_000 },
-  )
+  const { data, loading, updatedAt, refreshing } = useBossLoad(loadStokHub, EMPTY_STOK_HUB, {
+    cacheKey: STOK_CACHE.hub,
+    ttlMs: 45_000,
+  })
   const [warehouse, setWarehouse] = useState(ALL_WAREHOUSES)
 
-  const warehouseChips = [ALL_WAREHOUSES, ...data.warehouses.map((w) => w.name)]
+  const warehouseChips = warehouseChipOptions(data.warehouses)
+  const scope = warehouseChips.some((c) => c.id === warehouse) ? warehouse : ALL_WAREHOUSES
   const kpi = data.kpi
+  const acikSayim = kpi.acikSayim ?? 0
 
-  const allCritical = data.items.filter((i) => i.status === 'kritik' || i.status === 'tukendi')
-  const criticalItems = allCritical.filter(
-    (i) => warehouse === ALL_WAREHOUSES || warehouseName(i.warehouseId, data.warehouses) === warehouse,
-  )
+  // Seçili depoda (ya da toplamda) azalan ve biten malzemeler — önce bitenler.
+  const criticalItems = data.items
+    .filter((i) => !scope || stokInWarehouse(i, scope))
+    .map((item) => ({ item, qty: stokQtyIn(item, scope || null), status: stokStatusIn(item, scope || null) }))
+    .filter((r) => r.status !== 'normal')
+    .sort((a, b) => (a.status === b.status ? a.item.name.localeCompare(b.item.name, 'tr') : a.status === 'tukendi' ? -1 : 1))
 
   if (loading) {
     return (
@@ -118,15 +114,16 @@ export default function BossMStokPage() {
       <div className="mx-4 grid grid-cols-2 gap-2.5">
         <StatCard
           label="Stok değeri"
-          value={kpi.toplamDeger}
+          value={liraTR(kpi.toplamDeger)}
           hint="Depodaki malın tutarı"
           icon={Boxes}
           tone="primary"
+          href="/boss-m/stok/liste"
         />
         <StatCard
           label="Azalan ve biten"
           value={kpi.kritikAdet}
-          hint={kpi.kritikAdet > 0 ? 'Sipariş verilmeli' : 'Eksik malzeme yok'}
+          hint={kpi.kritikAdet > 0 ? 'Listeyi görmek için dokunun' : 'Eksik malzeme yok'}
           icon={TriangleAlert}
           tone="warn"
           valueTone={kpi.kritikAdet > 0 ? 'warn' : 'neutral'}
@@ -134,16 +131,16 @@ export default function BossMStokPage() {
         />
         <StatCard
           label="Bugünkü fire"
-          value={kpi.bugunFireTutar}
-          hint="Zayi ve stok çıkışı"
+          value={kpi.bugunFire == null ? '—' : liraTR(kpi.bugunFire)}
+          hint={kpi.bugunFire == null ? 'Şu an alınamadı' : 'Zayi olarak çıkılan mal'}
           icon={Flame}
           tone="bad"
           href="/boss-m/stok/fire"
         />
         <StatCard
           label="Açık sayım"
-          value={kpi.acikSayim}
-          hint={kpi.acikSayim > 0 ? 'Tamamlanmayı bekliyor' : 'Bekleyen sayım yok'}
+          value={kpi.acikSayim == null ? '—' : kpi.acikSayim}
+          hint={kpi.acikSayim == null ? 'Şu an alınamadı' : acikSayim > 0 ? 'Tamamlanmayı bekliyor' : 'Bekleyen sayım yok'}
           icon={ClipboardList}
           tone="info"
           href="/boss-m/stok/sayimlar"
@@ -153,21 +150,16 @@ export default function BossMStokPage() {
       <section>
         <SectionTitle
           action={
-            allCritical.length > 0 ? (
-              <span className="text-[0.74rem] font-medium text-muted-foreground">{allCritical.length} malzeme</span>
+            criticalItems.length > 0 ? (
+              <span className="text-[0.74rem] font-medium text-muted-foreground">{criticalItems.length} malzeme</span>
             ) : undefined
           }
         >
           Azalan ve biten malzemeler
         </SectionTitle>
 
-        {warehouseChips.length > 2 ? (
-          <ChipRow
-            className="mb-2.5"
-            value={warehouse}
-            onChange={setWarehouse}
-            options={warehouseChips.map((w) => ({ id: w, label: w }))}
-          />
+        {warehouseChips.length > 0 ? (
+          <ChipRow className="mb-2.5" value={scope} onChange={setWarehouse} options={warehouseChips} />
         ) : null}
 
         <ListGroup className="mx-4">
@@ -177,21 +169,23 @@ export default function BossMStokPage() {
               iconTone="good"
               title="Eksik malzeme yok"
               subtitle={
-                warehouse === ALL_WAREHOUSES ? 'Bütün malzemeler yeterli düzeyde.' : 'Bu depoda stok uyarısı yok.'
+                scope === ALL_WAREHOUSES ? 'Bütün malzemeler yeterli düzeyde.' : 'Bu depoda stok uyarısı yok.'
               }
             />
           ) : (
-            criticalItems.slice(0, 5).map((item) => {
-              const tone: BossTone = item.status === 'tukendi' ? 'bad' : 'warn'
+            criticalItems.slice(0, 5).map(({ item, qty, status }) => {
+              const tone: BossTone = status === 'tukendi' ? 'bad' : 'warn'
               return (
                 <ListRow
                   key={item.id}
-                  href={`/boss-m/stok/kritik?id=${item.id}`}
+                  href={`/boss-m/stok/kritik?id=${encodeURIComponent(item.id)}`}
                   title={item.name}
-                  subtitle={warehouseName(item.warehouseId, data.warehouses) || undefined}
-                  value={`${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(item.stock)} ${item.unit}`}
+                  subtitle={
+                    item.minStock > 0 ? `en az ${formatStokQty(item.minStock)} ${item.unit} olmalı` : undefined
+                  }
+                  value={`${formatStokQty(qty)} ${item.unit}`}
                   valueTone={tone}
-                  valueSub={<span className={TONE_TEXT[tone]}>{STATUS_LABEL[item.status]}</span>}
+                  valueSub={<span className={TONE_TEXT[tone]}>{STOK_STATUS_LABEL[status]}</span>}
                 />
               )
             })
@@ -209,6 +203,12 @@ export default function BossMStokPage() {
         <SectionTitle>Stok işlemleri</SectionTitle>
         <ListGroup className="mx-4">
           <ListRow
+            icon={Boxes}
+            title="Stok listesi"
+            subtitle="Bütün malzemeler ve eldeki miktarlar"
+            href="/boss-m/stok/liste"
+          />
+          <ListRow
             icon={TriangleAlert}
             iconTone="warn"
             title="Kritik stok"
@@ -219,16 +219,16 @@ export default function BossMStokPage() {
             icon={ClipboardList}
             iconTone="info"
             title="Sayımlar"
-            subtitle={kpi.acikSayim > 0 ? `${kpi.acikSayim} açık sayım` : 'Envanter sayımları ve farklar'}
+            subtitle={acikSayim > 0 ? `${acikSayim} açık sayım` : 'Envanter sayımları ve farklar'}
             href="/boss-m/stok/sayimlar"
           />
           <ListRow
             icon={ArrowLeftRight}
             title="Transferler"
-            subtitle="Depolar arası mal hareketi"
+            subtitle="Şubeler arası mal hareketi"
             href="/boss-m/stok/transferler"
           />
-          <ListRow icon={Flame} iconTone="bad" title="Fire" subtitle="Zayi ve stok çıkışları" href="/boss-m/stok/fire" />
+          <ListRow icon={Flame} iconTone="bad" title="Fire" subtitle="Zayi olarak çıkılan mallar" href="/boss-m/stok/fire" />
         </ListGroup>
       </section>
     </main>

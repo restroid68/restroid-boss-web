@@ -9,12 +9,14 @@ import {
   FONT_SCALE_OPTIONS,
   loadAppearance,
   saveAppearance,
+  THEME_MODE_OPTIONS,
   THEME_PRESETS,
   type BossAppearance,
   type FontScale,
   type ThemeAccent,
+  type ThemeMode,
 } from '@/lib/boss-appearance'
-import { postToNative } from '@/lib/boss-bridge'
+import { hasNativeBossBridge, nativeCan, postToNative } from '@/lib/boss-bridge'
 import { bossHaptic } from '@/lib/boss-haptic'
 import { liraTR } from '@/lib/boss-money'
 import { cn } from '@/lib/utils'
@@ -22,8 +24,13 @@ import { cn } from '@/lib/utils'
 export default function BossMTemaPage() {
   const [prefs, setPrefs] = useState<BossAppearance | null>(null)
 
+  /* Kip seçici: tarayıcıda her zaman; uygulamada yalnız kabuk kipi destekliyorsa
+   * (eski sürümde durum çubuğu / uygulamanın çizdiği çubuklar açık kalır, ekran yamalı görünür). */
+  const [modeSupported, setModeSupported] = useState(false)
+
   useEffect(() => {
     setPrefs(loadAppearance())
+    setModeSupported(!hasNativeBossBridge() || nativeCan('themeMode'))
   }, [])
 
   const update = (patch: Partial<BossAppearance>) => {
@@ -37,6 +44,8 @@ export default function BossMTemaPage() {
   const accent: ThemeAccent = prefs?.themeAccent ?? 'blue'
   const scale: FontScale = prefs?.fontScale ?? 'md'
   const scaleHint = FONT_SCALE_OPTIONS.find((o) => o.id === scale)?.hintTr
+  const mode: ThemeMode = prefs?.themeMode ?? 'light'
+  const modeHint = THEME_MODE_OPTIONS.find((o) => o.id === mode)?.hintTr
 
   return (
     <main className="flex flex-col gap-3.5 pb-4">
@@ -70,6 +79,20 @@ export default function BossMTemaPage() {
         </div>
       </section>
 
+      {modeSupported ? (
+        <section>
+          <SectionTitle>Görünüm kipi</SectionTitle>
+          <Card className="mx-4">
+            <Segmented<ThemeMode>
+              value={mode}
+              onChange={(id) => update({ themeMode: id })}
+              options={THEME_MODE_OPTIONS.map((o) => ({ id: o.id, label: o.labelTr }))}
+            />
+            {modeHint ? <p className="mt-2.5 text-[0.76rem] text-muted-foreground">{modeHint}</p> : null}
+          </Card>
+        </section>
+      ) : null}
+
       <section>
         <SectionTitle>Yazı boyutu</SectionTitle>
         <Card className="mx-4">
@@ -101,7 +124,7 @@ export default function BossMTemaPage() {
                 >
                   <span
                     className={cn(
-                      'flex h-12 w-12 items-center justify-center rounded-full text-primary-foreground ring-offset-2 ring-offset-card',
+                      'flex h-12 w-12 items-center justify-center rounded-full text-white ring-offset-2 ring-offset-card',
                       selected && 'ring-2 ring-foreground',
                     )}
                     style={{ backgroundColor: preset.swatch }}

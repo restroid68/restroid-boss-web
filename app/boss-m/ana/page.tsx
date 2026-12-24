@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
   Banknote,
@@ -28,6 +28,7 @@ import {
   MiniBars,
   Pill,
   SectionTitle,
+  Segmented,
   TONE_SOFT,
   TONE_TEXT,
   UpdatedAt,
@@ -35,19 +36,21 @@ import {
 } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { useBossSelectedDay } from '@/hooks/use-boss-selected-day'
-import { readNativeSession } from '@/lib/boss-bridge'
+import { nativeCan, onNativeSession, postToNative, readNativeSession } from '@/lib/boss-bridge'
 import { emptyAnaDayDigest } from '@/lib/boss-day-digest'
-import { ANA_KPIS } from '@/lib/boss-mock'
+import { peekBossCache } from '@/lib/boss-page-cache'
+import { useBossUnreadCount } from '@/lib/boss-unread'
 import { emptyOwnerBrief, loadAnaDashboard, type AnaDashboardData, type AnaFinanceRow } from '@/lib/boss-p0-data'
 import { liraTR } from '@/lib/boss-money'
 import { bossReportHref } from '@/lib/boss-reports'
 import { cn } from '@/lib/utils'
+import { AnaPeriodView } from './period-view'
+import { SalesTargetCard } from '@/components/boss/ana/SalesTargetCard'
 
 const FALLBACK: AnaDashboardData = {
   restaurantName: '',
   dayDigest: emptyAnaDayDigest(),
   ownerBrief: emptyOwnerBrief(),
-  kpis: ANA_KPIS.map((k) => ({ ...k })),
   revenueTrend: [],
   channelShares: [],
   platforms: [],
@@ -80,18 +83,104 @@ const INSIGHT: Record<'bad' | 'warn' | 'info', { icon: LucideIcon; tone: BossTon
   info: { icon: Info, tone: 'info' },
 }
 
+type OzetView = 'gun' | 'hafta' | 'ay'
+
+const VIEW_OPTIONS: Array<{ id: OzetView; label: string }> = [
+  { id: 'gun', label: 'Gün' },
+  { id: 'hafta', label: 'Hafta' },
+  { id: 'ay', label: 'Ay' },
+]
+
+const VIEW_STORAGE_KEY = 'boss-ozet-view'
+
+function readStoredView(): OzetView {
+  try {
+    const raw = typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(VIEW_STORAGE_KEY)
+    return raw === 'hafta' || raw === 'ay' ? raw : 'gun'
+  } catch {
+    return 'gun'
+  }
+}
+
+/** Kıyas yüzdesi okunamayacak kadar büyükse gösterilmez. */
+function shownPct(pct: number | null | undefined): number | null {
+  return pct != null && Number.isFinite(pct) && Math.abs(pct) <= 999 ? pct : null
+}
+
+function readRestaurantName(day: string): string {
+  return (
+    readNativeSession()?.restaurantName ||
+    peekBossCache<AnaDashboardData>(OZET_CACHE_KEY(day))?.data.restaurantName ||
+    ''
+  )
+}
+
 export default function BossOzetPage() {
-  const { day, isToday } = useBossSelectedDay()
+  const { day, isToday, chipLabel } = useBossSelectedDay()
+  const [view, setViewState] = useState<OzetView>(readStoredView)
+  const [name, setName] = useState(() => readRestaurantName(day))
+  const unread = useBossUnreadCount()
+
+  useEffect(() => {
+    const sync = () => setName((prev) => readRestaurantName(day) || prev)
+    sync()
+    return onNativeSession(sync)
+  }, [day])
+
+  const setView = (next: OzetView) => {
+    setViewState(next)
+    try {
+      if (next === 'gun') sessionStorage.removeItem(VIEW_STORAGE_KEY)
+      else sessionStorage.setItem(VIEW_STORAGE_KEY, next)
+    } catch {
+      /* özel pencere: seçim yalnız bu ekranda kalır */
+    }
+  }
+
+  return (
+    <main className="flex flex-col gap-3.5 pb-4">
+      <header className="flex items-start gap-3 px-4 pt-4">
+        <div className="min-w-0 flex-1">
+          <p className="boss-eyebrow">{isToday ? 'Bugün' : chipLabel}</p>
+          <h1 className="truncate text-[1.6rem] font-bold leading-tight tracking-tight text-foreground">
+            {name || 'Restroid Boss'}
+          </h1>
+        </div>
+        <IconButton icon={Bell} label="Hareketler" href="/boss-m/denetim" badge={unread} />
+      </header>
+
+      <Segmented options={VIEW_OPTIONS} value={view} onChange={setView} className="mx-4" />
+
+      {view === 'gun' ? <OzetDayView day={day} isToday={isToday} /> : <AnaPeriodView day={day} days={view === 'hafta' ? 7 : 30} />}
+    </main>
+  )
+}
+
+function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
   const load = useCallback(() => loadAnaDashboard(day), [day])
   const { data, loading, updatedAt, refreshing } = useBossLoad(load, FALLBACK, {
     cacheKey: OZET_CACHE_KEY(day),
     ttlMs: 45_000,
   })
 
+  /* Android ana ekran widget'ı: bugünün net satışı, veri her yenilendiğinde bir kez gönderilir. */
+  const widgetNet = data.dayDigest?.hasActivity ? data.dayDigest.net : undefined
+  useEffect(() => {
+    if (!isToday || loading || !updatedAt || typeof widgetNet !== 'number' || !nativeCan('widgetData')) return
+    const at = new Date(updatedAt)
+    postToNative({
+      type: 'widgetData',
+      netSales: liraTR(widgetNet),
+      dayLabel: new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long' }).format(at),
+      updatedAt: new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' }).format(at),
+    })
+  }, [isToday, loading, updatedAt, widgetNet])
+
   if (loading) return <BossMSkeletonPage />
 
   const d = data.dayDigest
-  const name = data.restaurantName || readNativeSession()?.restaurantName || 'Restroid Boss'
+  const dayDelta = shownPct(d.deltaPct)
+  const weekDelta = shownPct(data.weekAgoDeltaPct)
   const attention = [
     ...d.insights.map((i) => ({ key: i.key, title: i.title, body: i.body, href: undefined as string | undefined, ...INSIGHT[i.tone] })),
     ...data.opsAlerts.map((a) => ({
@@ -107,15 +196,7 @@ export default function BossOzetPage() {
   const channels = data.channelShares.filter((c) => c.amount > 0)
 
   return (
-    <main className="flex flex-col gap-3.5 pb-4">
-      <header className="flex items-start gap-3 px-4 pt-4">
-        <div className="min-w-0 flex-1">
-          <p className="boss-eyebrow">{isToday ? 'Bugün' : d.dayLabel}</p>
-          <h1 className="truncate text-[1.6rem] font-bold leading-tight tracking-tight text-foreground">{name}</h1>
-        </div>
-        <IconButton icon={Bell} label="Hareketler" href="/boss-m/denetim" />
-      </header>
-
+    <>
       <div className="flex items-center justify-between gap-3 px-4">
         <DayStepper />
         <UpdatedAt at={updatedAt} refreshing={refreshing} />
@@ -141,14 +222,14 @@ export default function BossOzetPage() {
           </span>
         </div>
         <p className="mt-1.5 text-right text-[2.5rem] font-bold leading-none tracking-tight tabular-nums">{d.netLabel}</p>
-        <div className="mt-2.5 min-h-[1.4rem] text-right">
-          {d.deltaPct != null ? (
-            <Delta pct={d.deltaPct} base={isToday ? 'düne göre' : 'önceki güne göre'} onDark />
-          ) : (
+        <div className="mt-2.5 flex min-h-[1.4rem] flex-col items-end gap-1.5">
+          {dayDelta != null ? <Delta pct={dayDelta} base={isToday ? 'düne göre' : 'önceki güne göre'} onDark /> : null}
+          {weekDelta != null ? <Delta pct={weekDelta} base="geçen haftanın aynı gününe göre" onDark /> : null}
+          {dayDelta == null && weekDelta == null ? (
             <span className="text-[0.76rem] text-white/70">
-              {d.hasActivity ? 'Önceki günle karşılaştırma yok' : 'Bu gün için satış kaydı yok'}
+              {d.hasActivity ? 'Karşılaştırılacak satış yok' : 'Bu gün için satış kaydı yok'}
             </span>
-          )}
+          ) : null}
         </div>
         <div className="mt-4 flex flex-col gap-2 border-t border-white/18 pt-3.5">
           <div className="flex items-baseline justify-between gap-3">
@@ -171,6 +252,8 @@ export default function BossOzetPage() {
           </div>
         ) : null}
       </Link>
+
+      {isToday ? <SalesTargetCard /> : null}
 
       {attention.length > 0 ? (
         <section>
@@ -324,6 +407,6 @@ export default function BossOzetPage() {
           />
         </Card>
       ) : null}
-    </main>
+    </>
   )
 }

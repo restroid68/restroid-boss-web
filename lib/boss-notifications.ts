@@ -251,6 +251,8 @@ function notificationHref(eventType: string, raw: BossNotificationApiRow): strin
   // Sabah özeti ve ondan doğan uyarılar o günün özet ekranını açar.
   if (eventType === 'daily_brief' || eventType === 'anomaly') {
     const day = String(raw.detailJson?.dayKey ?? '').trim()
+    // Vardiya kapanışında anında gelen kasa farkı uyarısı (gün bilgisi taşımaz) vardiya raporunu açar.
+    if (!day && eventType === 'anomaly' && raw.detailJson?.kind === 'cash_variance') return '/boss-m/raporlar/vardiya'
     return /^\d{4}-\d{2}-\d{2}$/.test(day) ? `/boss-m/sabah/${day}` : '/boss-m/sabah'
   }
   if (eventType !== 'reservation') return undefined

@@ -113,7 +113,9 @@ const SORT_IDS = new Set(SORT_OPTIONS.map((k) => k.id))
 function readFiltersFromUrl(): HareketFilters {
   if (typeof window === 'undefined') return DEFAULT_HAREKET_FILTERS
   const p = new URLSearchParams(window.location.search)
-  const kind = (p.get('tur') ?? '') as HareketTypeFilter
+  // Ana ekran ayrıntısı `?type=gider|giris|cikis` ile gelir; defterin kendi süzgeci `tur`dur.
+  const typeAlias: Record<string, HareketTypeFilter> = { gider: 'EXPENSE', giris: 'CASH_IN', cikis: 'CASH_OUT', transfer: 'transfer' }
+  const kind = (p.get('tur') || typeAlias[p.get('type') ?? ''] || '') as HareketTypeFilter
   const sortBy = (p.get('sirala') ?? 'occurredAt') as HareketSortBy
   const ymd = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
   return {
@@ -1216,7 +1218,7 @@ function DetailSheet({
         <button type="button" disabled={busy} onClick={() => setMode('view')} className="min-h-[3rem] flex-1 rounded-xl bg-surface-2 text-[0.92rem] font-semibold text-foreground">
           Vazgeç
         </button>
-        <button type="button" disabled={busy} onClick={remove} className="min-h-[3rem] flex-[2] rounded-xl bg-danger text-[0.95rem] font-semibold text-white disabled:opacity-60">
+        <button type="button" disabled={busy} onClick={remove} className="min-h-[3rem] flex-[2] rounded-xl bg-danger text-[0.95rem] font-semibold text-danger-foreground disabled:opacity-60">
           {busy ? 'Siliniyor…' : 'Evet, sil'}
         </button>
       </div>

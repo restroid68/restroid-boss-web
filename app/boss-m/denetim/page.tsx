@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
+  Archive,
   Ban,
   Banknote,
   CalendarCheck,
@@ -12,6 +13,7 @@ import {
   Gift,
   Percent,
   Receipt,
+  Search,
   SearchX,
   Sunrise,
   Trash2,
@@ -21,14 +23,16 @@ import {
   Users,
   UtensilsCrossed,
   Wallet,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMBottomSheet } from '@/components/boss/BossMBottomSheet'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMSkeletonList } from '@/components/boss/BossMSkeleton'
+import { TanimButton } from '@/components/boss/BossMTanimParts'
 import { DayStepper } from '@/components/boss/ana/ozet'
-import { Card, ChipRow, IconButton, ListGroup, ListRow, Pill, UpdatedAt, type BossTone } from '@/components/boss/ui'
+import { Card, ChipRow, IconButton, ListGroup, ListRow, Pill, Segmented, UpdatedAt, type BossTone } from '@/components/boss/ui'
 import type { AlertFilter, AuditAlert } from '@/lib/boss-mock'
 import { loadDenetimDashboard } from '@/lib/boss-p0-data'
 import {
@@ -38,8 +42,17 @@ import {
 } from '@/lib/boss-notifications'
 import { bossFetch } from '@/lib/boss-api'
 import { invalidateBossCache } from '@/lib/boss-page-cache'
+import { foldSearch } from '@/lib/boss-reports'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { useBossSelectedDay } from '@/hooks/use-boss-selected-day'
+import { DenetimLossSummary } from './loss-summary'
+
+type DenetimMode = 'gun' | 'hafta'
+
+const MODE_OPTIONS: Array<{ id: DenetimMode; label: string }> = [
+  { id: 'gun', label: 'Günlük' },
+  { id: 'hafta', label: 'Son 7 gün' },
+]
 
 const CATEGORY_ICON: Partial<Record<AlertFilter, LucideIcon>> = {
   İptal: Ban,
@@ -75,6 +88,12 @@ export default function BossMDenetimPage() {
   const { day, isToday, chipLabel } = useBossSelectedDay()
   const [activeFilter, setActiveFilter] = useState<AlertFilter>('Tümü')
   const [openId, setOpenId] = useState<string | null>(null)
+  const [mode, setMode] = useState<DenetimMode>('gun')
+  const [query, setQuery] = useState('')
+  const [person, setPerson] = useState('')
+  const [archiveMode, setArchiveMode] = useState(false)
+  const [archivingId, setArchivingId] = useState<string | null>(null)
+  const [archiveError, setArchiveError] = useState<string | null>(null)
   const router = useRouter()
   const load = useCallback(() => loadDenetimDashboard(day), [day])
   const { data, setData, loading, reloadSoft, updatedAt, refreshing } = useBossLoad(
@@ -87,6 +106,10 @@ export default function BossMDenetimPage() {
 
   useEffect(() => {
     setActiveFilter('Tümü')
+    setQuery('')
+    setPerson('')
+    setArchiveMode(false)
+    setArchiveError(null)
   }, [day])
 
   // Sayfa öne gelince bayat veriyi arka planda yenile (poll yok — yalnızca görünürlük olayı)
@@ -146,6 +169,30 @@ export default function BossMDenetimPage() {
     })
   }
 
+  /** Kaydı kullanıcının listesinden kaldırır (sunucuda arşivlenir, okunmuş sayılır). */
+  async function archiveOne(id: string) {
+    if (archivingId) return
+    const before = data
+    setArchiveError(null)
+    setArchivingId(id)
+    if (openId === id) setOpenId(null)
+    setData({ ...data, alerts: alerts.filter((a) => a.id !== id) })
+    const res = await bossFetch(`/api/boss/notifications/${encodeURIComponent(id)}/archive`, { method: 'POST' })
+    setArchivingId(null)
+    if (!res.ok) {
+      // Arşivlenemedi: satır geri gelir ve neden yazılır.
+      setData(before)
+      setArchiveError(
+        res.status === 0
+          ? 'Bağlantı kurulamadı; kayıt arşivlenemedi. Tekrar deneyin.'
+          : res.error || 'Kayıt arşivlenemedi. Tekrar deneyin.',
+      )
+      return
+    }
+    invalidateBossCache('api:boss-notifications:')
+    invalidateBossCache('page:denetim')
+  }
+
   const chipOptions = useMemo(() => {
     const counts = new Map<AlertFilter, number>()
     for (const alert of alerts) counts.set(alert.category, (counts.get(alert.category) ?? 0) + 1)
@@ -161,7 +208,25 @@ export default function BossMDenetimPage() {
   const kritikCount = alerts.filter((a) => a.severity === 'kritik').length
   // Sabah özeti bilgilendirmedir; uyarı sayısına katılmaz.
   const uyariCount = alerts.filter((a) => a.severity !== 'kritik' && a.category !== 'Sabah özeti').length
-  const filtered = activeFilter === 'Tümü' ? alerts : alerts.filter((a) => a.category === activeFilter)
+  const personOptions = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const alert of alerts) {
+      const who = clean(alert.who)
+      if (who) counts.set(who, (counts.get(who) ?? 0) + 1)
+    }
+    const names = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'tr'))
+    return [{ id: '', label: 'Herkes' }, ...names.map(([name, count]) => ({ id: name, label: name, count }))]
+  }, [alerts])
+  // Seçili kişi listeden düştüyse (arşiv, yenileme) süzgeç boşa düşer.
+  const activePerson = person && personOptions.some((o) => o.id === person) ? person : ''
+  const needle = foldSearch(query)
+  const filtered = alerts.filter((a) => {
+    if (activeFilter !== 'Tümü' && a.category !== activeFilter) return false
+    if (activePerson && clean(a.who) !== activePerson) return false
+    if (!needle) return true
+    return foldSearch([a.title, a.who, a.target, a.summary ?? ''].join(' ')).includes(needle)
+  })
+  const narrowed = activeFilter !== 'Tümü' || Boolean(activePerson) || Boolean(needle)
   const open = openId ? (alerts.find((a) => a.id === openId) ?? null) : null
 
   const header = (
@@ -169,17 +234,38 @@ export default function BossMDenetimPage() {
       <BossMPageHeader
         title="Hareketler"
         trailing={
-          unreadCount > 0 ? (
-            <IconButton icon={CheckCheck} label="Tümünü okundu say" onClick={() => void markAllRead()} badge={unreadCount} />
+          mode === 'gun' && alerts.length > 0 ? (
+            <>
+              <IconButton
+                icon={archiveMode ? X : Archive}
+                label={archiveMode ? 'Arşivlemeyi bitir' : 'Kayıt arşivle'}
+                onClick={() => setArchiveMode((v) => !v)}
+              />
+              {unreadCount > 0 ? (
+                <IconButton icon={CheckCheck} label="Tümünü okundu say" onClick={() => void markAllRead()} badge={unreadCount} />
+              ) : null}
+            </>
           ) : null
         }
       />
-      <div className="flex items-center justify-between gap-3 px-4">
-        <DayStepper />
-        <UpdatedAt at={updatedAt} refreshing={refreshing} />
-      </div>
+      <Segmented options={MODE_OPTIONS} value={mode} onChange={setMode} className="mx-4" />
+      {mode === 'gun' ? (
+        <div className="flex items-center justify-between gap-3 px-4">
+          <DayStepper />
+          <UpdatedAt at={updatedAt} refreshing={refreshing} />
+        </div>
+      ) : null}
     </>
   )
+
+  if (mode === 'hafta') {
+    return (
+      <main className="flex flex-col gap-3.5 pb-8">
+        {header}
+        <DenetimLossSummary />
+      </main>
+    )
+  }
 
   if (loading) {
     return (
@@ -219,7 +305,50 @@ export default function BossMDenetimPage() {
         </div>
       ) : null}
 
+      {alerts.length > 0 ? (
+        <div className="mx-4 flex h-12 items-center gap-2.5 rounded-xl bg-surface-2 px-3.5">
+          <Search size={18} className="shrink-0 text-muted-foreground" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Başlık, kişi ya da yer ara"
+            enterKeyHint="search"
+            aria-label="Hareketlerde ara"
+            className="min-w-0 flex-1 bg-transparent text-[0.92rem] text-foreground outline-none placeholder:text-muted-foreground"
+          />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Aramayı temizle"
+              onClick={() => setQuery('')}
+              className="flex h-8 !min-h-8 w-8 !min-w-0 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-surface-3"
+            >
+              <X size={16} />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {alerts.length > 0 ? <ChipRow options={chipOptions} value={activeFilter} onChange={setActiveFilter} /> : null}
+
+      {personOptions.length > 2 ? <ChipRow options={personOptions} value={activePerson} onChange={setPerson} /> : null}
+
+      {archiveMode && alerts.length > 0 ? (
+        <div className="mx-4 flex items-center gap-3 rounded-2xl bg-primary/10 px-3.5 py-3 text-[0.84rem] text-primary" role="status">
+          <Archive size={17} className="shrink-0" />
+          <p className="min-w-0 flex-1 leading-snug">Arşivlemek istediğiniz satıra dokunun. Arşivlenen kayıt listeden kalkar.</p>
+          <button type="button" onClick={() => setArchiveMode(false)} className="shrink-0 font-semibold">
+            Bitti
+          </button>
+        </div>
+      ) : null}
+
+      {archiveError ? (
+        <p className="mx-4 rounded-xl bg-danger/10 px-3.5 py-2.5 text-[0.84rem] text-danger" role="alert">
+          {archiveError}
+        </p>
+      ) : null}
 
       {filtered.length === 0 ? (
         <BossMEmptyState
@@ -229,14 +358,35 @@ export default function BossMDenetimPage() {
               ? isToday
                 ? 'Bugün dikkat isteyen hareket yok'
                 : `${chipLabel} için kayıt yok`
-              : 'Bu türde kayıt yok'
+              : needle || activePerson
+                ? 'Aramaya uyan kayıt yok'
+                : 'Bu türde kayıt yok'
           }
           description={
             alerts.length === 0
               ? isToday
                 ? 'İptal, zayi, ikram, gider, kasa ve cari işlemleri olduğu anda burada görünür.'
                 : 'Bu günde iptal, zayi, gider veya kasa hareketi yok.'
-              : 'Başka bir tür seçin.'
+              : needle || activePerson
+                ? data.nextCursor
+                  ? 'Yalnız yüklenen kayıtlarda arandı. Süzgeci temizleyip daha fazla kayıt yükleyebilirsiniz.'
+                  : 'Aramayı ya da kişi süzgecini değiştirin.'
+                : 'Başka bir tür seçin.'
+          }
+          action={
+            alerts.length > 0 && narrowed ? (
+              <TanimButton
+                tone="ghost"
+                className="px-5"
+                onClick={() => {
+                  setActiveFilter('Tümü')
+                  setQuery('')
+                  setPerson('')
+                }}
+              >
+                Süzgeçleri temizle
+              </TanimButton>
+            ) : undefined
           }
         />
       ) : (
@@ -260,9 +410,14 @@ export default function BossMDenetimPage() {
                   subtitle={[alert.time, who, target && who && target.startsWith(who) ? null : target]
                     .filter(Boolean)
                     .join(' · ')}
-                  value={amount || undefined}
-                  valueTone={toneOfAlert(alert)}
+                  value={archiveMode ? 'Arşivle' : amount || undefined}
+                  valueTone={archiveMode ? 'primary' : toneOfAlert(alert)}
+                  chevron={archiveMode ? false : undefined}
                   onClick={() => {
+                    if (archiveMode) {
+                      void archiveOne(alert.id)
+                      return
+                    }
                     if (alert.href) router.push(alert.href)
                     else setOpenId(alert.id)
                     void markOneRead(alert.id)
@@ -291,6 +446,15 @@ export default function BossMDenetimPage() {
         subtitle={open ? `${chipLabel} · ${open.time}` : undefined}
         onClose={() => setOpenId(null)}
         compact
+        footer={
+          open ? (
+            <TanimButton tone="ghost" busy={archivingId != null} onClick={() => void archiveOne(open.id)}>
+              <span className="inline-flex items-center gap-2">
+                <Archive size={17} /> Arşivle
+              </span>
+            </TanimButton>
+          ) : undefined
+        }
       >
         {open ? (
           <div className="flex flex-col gap-3 pb-2">
