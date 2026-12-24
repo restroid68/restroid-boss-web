@@ -8,6 +8,7 @@
  */
 
 import { readNativeSession } from '@/lib/boss-bridge'
+import { hiddenSalesGeneration, hiddenSalesPersistBlocked, onHiddenSalesChange } from '@/lib/boss-hidden-sales'
 
 export const BOSS_TTL = {
   /** pending count, active orders */
@@ -239,7 +240,8 @@ export function setBossCache<T>(
     expiresAt: now + ttlMs,
   }
   memory.set(key, entry)
-  if (opts?.persist) writeL2(key, entry)
+  // Gizli satışlar dahilken çekilen veri cihaza yazılmaz; yalnız bellekte kalır.
+  if (opts?.persist && !hiddenSalesPersistBlocked()) writeL2(key, entry)
 }
 
 export function invalidateBossCache(logicalKeyPrefix?: string): void {
@@ -384,11 +386,13 @@ export async function withBossCache<T>(
   if (existing) return existing as Promise<T>
 
   loadingStack.add(key)
+  const hiddenGen = hiddenSalesGeneration()
   const promise = (async () => {
     try {
       const data = await loader()
       const ok = opts?.isCacheable ? opts.isCacheable(data) : true
-      if (ok) setBossCache(logicalKey, data, ttlMs, { persist: opts?.persist })
+      // Gizli satış kipi istek sürerken açılıp kapandıysa sonuç eski kipe aittir; saklanmaz.
+      if (ok && hiddenGen === hiddenSalesGeneration()) setBossCache(logicalKey, data, ttlMs, { persist: opts?.persist })
       return data
     } finally {
       loadingStack.delete(key)
@@ -399,6 +403,14 @@ export async function withBossCache<T>(
   inflight.set(key, promise)
   return promise
 }
+
+// Gizli satış kipi açılınca / kapanınca eldeki bütün kayıtlar (cihazdakiler dahil) atılır ve
+// açık sayfalar yeniden yükler: iki kipin rakamları birbirine karışmaz, cihazda iz kalmaz.
+onHiddenSalesChange(() => {
+  // Süren istekler eski kipe ait: yeni yükleme onlara katılmasın.
+  inflight.clear()
+  invalidateBossCache()
+})
 
 /** Paylaşılan sales-analysis (bugün, full) anahtarı */
 export const CACHE_KEY_SALES_TODAY = 'sales-analysis:today:full'

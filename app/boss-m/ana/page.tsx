@@ -46,6 +46,7 @@ import { bossReportHref } from '@/lib/boss-reports'
 import { cn } from '@/lib/utils'
 import { AnaPeriodView } from './period-view'
 import { SalesTargetCard } from '@/components/boss/ana/SalesTargetCard'
+import { HiddenSalesBadge, useHiddenSalesPress } from '@/components/boss/ana/HiddenSalesPress'
 
 const FALLBACK: AnaDashboardData = {
   restaurantName: '',
@@ -163,9 +164,13 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
     ttlMs: 45_000,
   })
 
-  /* Android ana ekran widget'ı: bugünün net satışı, veri her yenilendiğinde bir kez gönderilir. */
+  const hidden = useHiddenSalesPress()
+
+  /* Android ana ekran widget'ı: bugünün net satışı, veri her yenilendiğinde bir kez gönderilir.
+     Gizli satışlar dahilken gönderilmez: rakam telefonun ana ekranında görünür kalır. */
   const widgetNet = data.dayDigest?.net
   useEffect(() => {
+    if (hidden.active) return
     if (!isToday || loading || !updatedAt || typeof widgetNet !== 'number' || !nativeCan('widgetData')) return
     const at = new Date(updatedAt)
     postToNative({
@@ -174,7 +179,7 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
       dayLabel: new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long' }).format(at),
       updatedAt: new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' }).format(at),
     })
-  }, [isToday, loading, updatedAt, widgetNet])
+  }, [isToday, loading, updatedAt, widgetNet, hidden.active])
 
   if (loading) return <BossMSkeletonPage />
 
@@ -208,6 +213,8 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
         prefetch
         className="boss-hero boss-press mx-4 block rounded-[1.5rem] p-5"
         aria-label="Net satış detayı"
+        draggable={false}
+        {...hidden.pressProps}
       >
         <div className="flex items-center justify-between">
           <span className="text-[0.8rem] font-medium text-white/80">Net satış</span>
@@ -221,6 +228,11 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
             Detay <ChevronRight size={15} />
           </span>
         </div>
+        {hidden.active ? (
+          <div className="mt-1.5">
+            <HiddenSalesBadge />
+          </div>
+        ) : null}
         <p className="mt-1.5 text-right text-[2.5rem] font-bold leading-none tracking-tight tabular-nums">{d.netLabel}</p>
         <div className="mt-2.5 flex min-h-[1.4rem] flex-col items-end gap-1.5">
           {dayDelta != null ? <Delta pct={dayDelta} base={isToday ? 'düne göre' : 'önceki güne göre'} onDark /> : null}
@@ -252,6 +264,7 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
           </div>
         ) : null}
       </Link>
+      {hidden.sheet}
 
       {isToday ? <SalesTargetCard /> : null}
 

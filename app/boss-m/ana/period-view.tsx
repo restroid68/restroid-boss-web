@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react'
 import { BarChart3, CalendarRange } from 'lucide-react'
+import { HiddenSalesBadge, useHiddenSalesActive } from '@/components/boss/ana/HiddenSalesPress'
 import { DayStepper } from '@/components/boss/ana/ozet'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMSkeletonCard } from '@/components/boss/BossMSkeleton'
@@ -31,6 +32,7 @@ export function AnaPeriodView({ day, days }: { day: string; days: 7 | 30 }) {
   const range = `${shortDay(data.fromDay)} – ${shortDay(data.toDay)}`
   const base = days === 7 ? 'önceki 7 güne göre' : 'önceki 30 güne göre'
   const hasSales = data.total > 0.0005
+  const hiddenActive = useHiddenSalesActive()
 
   return (
     <>
@@ -51,6 +53,11 @@ export function AnaPeriodView({ day, days }: { day: string; days: 7 | 30 }) {
               <span className="text-[0.8rem] font-medium text-white/80">Net satış · {days === 7 ? 'son 7 gün' : 'son 30 gün'}</span>
               <span className="text-[0.76rem] font-medium text-white/80">{range}</span>
             </div>
+            {hiddenActive ? (
+              <div className="mt-1.5">
+                <HiddenSalesBadge />
+              </div>
+            ) : null}
             <p className="mt-1.5 text-right text-[2.5rem] font-bold leading-none tracking-tight tabular-nums">
               {liraTR(data.total)}
             </p>

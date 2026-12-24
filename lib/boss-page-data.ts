@@ -17,6 +17,7 @@ import {
 } from '@/lib/boss-mock'
 import {
   bossFetch,
+  fetchSalesAnalysisRaw,
   fetchSalesAnalysisTodayFull,
   todayYmd,
   bossLoadError,
@@ -1154,9 +1155,7 @@ export async function loadRaporlarPage(): Promise<RaporlarPageData> {
       `api:sales-analysis:full:${days}g`,
       BOSS_TTL.kpi,
       () =>
-        bossFetch<Record<string, unknown>>('/api/branches/sales-analysis', {
-          query: { days: String(days), part: 'full' },
-        }),
+        fetchSalesAnalysisRaw({ days: String(days), part: 'full' }),
       { isCacheable: (r) => Boolean(r.ok && r.data) },
     )
 

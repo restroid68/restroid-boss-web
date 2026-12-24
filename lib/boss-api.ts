@@ -5,6 +5,7 @@ import {
   CACHE_KEY_SALES_TODAY,
   withBossCache,
 } from '@/lib/boss-page-cache'
+import { HIDDEN_SALES_HEADER, hiddenSalesToken, lockHiddenSales } from '@/lib/boss-hidden-sales'
 import { addDaysYmd, bossTodayYmd, isBossYmd, setBossBusinessDayEndHour } from '@/lib/boss-wall-clock'
 
 export type BossApiResult<T = unknown> = {
@@ -175,6 +176,30 @@ export function todayYmd(): string {
   return bossTodayYmd()
 }
 
+/**
+ * Satış analizi isteği. Gizli satış kipi açıksa şifreli kapanışlar da istenir; sunucu oturumu
+ * kabul etmezse (süre doldu, yetki alındı) kip kapatılır ve istek gizlisiz yinelenir.
+ */
+export async function fetchSalesAnalysisRaw(
+  query: Record<string, string>,
+): Promise<BossApiResult<Record<string, unknown>>> {
+  const token = hiddenSalesToken()
+  if (token) {
+    const res = await bossFetch<Record<string, unknown>>('/api/branches/sales-analysis', {
+      query: { ...query, includeHidden: '1' },
+      headers: { [HIDDEN_SALES_HEADER]: token },
+    })
+    const locked =
+      res.status === 403 &&
+      typeof res.errorData === 'object' &&
+      res.errorData != null &&
+      (res.errorData as { reason?: unknown }).reason === 'hidden_sales_locked'
+    if (!locked) return res
+    lockHiddenSales()
+  }
+  return bossFetch<Record<string, unknown>>('/api/branches/sales-analysis', { query })
+}
+
 export async function fetchSalesAnalysisForDay(
   day: string,
 ): Promise<BossApiResult<Record<string, unknown>>> {
@@ -184,9 +209,7 @@ export async function fetchSalesAnalysisForDay(
     ymd === todayYmd() ? `${CACHE_KEY_SALES_TODAY}:${ymd}` : `api:sales-analysis:full:${ymd}`,
     BOSS_TTL.kpi,
     () =>
-      bossFetch<Record<string, unknown>>('/api/branches/sales-analysis', {
-        query: { fromDay: ymd, toDay: ymd, part: 'full' },
-      }),
+      fetchSalesAnalysisRaw({ fromDay: ymd, toDay: ymd, part: 'full' }),
     { isCacheable: (r) => Boolean(r.ok && r.data) },
   )
   // Panel ile aynı aktif gün: şubenin gün sonu saatini cevaptan öğren.
@@ -212,9 +235,7 @@ export async function fetchSalesAnalysisEndingAt(
     `api:sales-analysis:full:${from}:${to}`,
     BOSS_TTL.kpi,
     () =>
-      bossFetch<Record<string, unknown>>('/api/branches/sales-analysis', {
-        query: { fromDay: from, toDay: to, part: 'full' },
-      }),
+      fetchSalesAnalysisRaw({ fromDay: from, toDay: to, part: 'full' }),
     { isCacheable: (r) => Boolean(r.ok && r.data) },
   )
 }
@@ -228,9 +249,7 @@ export async function fetchSalesAnalysisDays(
     `api:sales-analysis:full:${n}g`,
     BOSS_TTL.kpi,
     () =>
-      bossFetch<Record<string, unknown>>('/api/branches/sales-analysis', {
-        query: { days: String(n), part: 'full' },
-      }),
+      fetchSalesAnalysisRaw({ days: String(n), part: 'full' }),
     { isCacheable: (r) => Boolean(r.ok && r.data) },
   )
 }
