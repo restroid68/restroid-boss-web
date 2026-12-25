@@ -1,4 +1,4 @@
-import { bossFetch, bossLoadError } from '@/lib/boss-api'
+import { bossFetchWithHiddenSales, bossLoadError } from '@/lib/boss-api'
 import { readNativeSession } from '@/lib/boss-bridge'
 import { invalidateBossCache } from '@/lib/boss-page-cache'
 
@@ -36,7 +36,8 @@ function read(data: unknown): SalesTargetData {
 
 export async function loadSalesTarget(): Promise<SalesTargetData> {
   if (!readNativeSession()?.token) return SALES_TARGET_NONE
-  const res = await bossFetch<unknown>('/api/boss/sales-target', { timeoutMs: 30_000 })
+  // Gizli satış kipi açıkken ilerleme de şifreli kapanışları sayar (üstteki net satışla aynı kapsam).
+  const res = await bossFetchWithHiddenSales<unknown>('/api/boss/sales-target', { timeoutMs: 30_000 })
   // Uç yoksa (bulut eski sürümde) ya da kullanıcının yetkisi yoksa kart sessizce gizlenir.
   if (res.status === 404 || res.status === 403) return SALES_TARGET_NONE
   if (!res.ok) throw bossLoadError(res, 'Satış hedefi alınamadı.')
@@ -47,7 +48,7 @@ export async function loadSalesTarget(): Promise<SalesTargetData> {
 export async function saveSalesTarget(
   monthlyNetSales: number | null,
 ): Promise<{ ok: true; data: SalesTargetData } | { ok: false; error: string }> {
-  const res = await bossFetch<unknown>('/api/boss/sales-target', {
+  const res = await bossFetchWithHiddenSales<unknown>('/api/boss/sales-target', {
     method: 'PUT',
     body: JSON.stringify({ monthlyNetSales }),
     timeoutMs: 30_000,

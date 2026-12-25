@@ -177,17 +177,20 @@ export function todayYmd(): string {
 }
 
 /**
- * Satış analizi isteği. Gizli satış kipi açıksa şifreli kapanışlar da istenir; sunucu oturumu
- * kabul etmezse (süre doldu, yetki alındı) kip kapatılır ve istek gizlisiz yinelenir.
+ * Gizli satış kipini destekleyen uçlara istek. Kip açıksa şifreli kapanışlar da istenir; sunucu
+ * oturumu kabul etmezse (süre doldu, yetki alındı) kip kapatılır ve istek gizlisiz yinelenir.
+ * Net satış gösteren her uç bundan geçmeli; yoksa şifre girilince o değer eski hâliyle kalır.
  */
-export async function fetchSalesAnalysisRaw(
-  query: Record<string, string>,
-): Promise<BossApiResult<Record<string, unknown>>> {
+export async function bossFetchWithHiddenSales<T>(
+  path: string,
+  init?: NonNullable<Parameters<typeof bossFetch>[1]>,
+): Promise<BossApiResult<T>> {
   const token = hiddenSalesToken()
   if (token) {
-    const res = await bossFetch<Record<string, unknown>>('/api/branches/sales-analysis', {
-      query: { ...query, includeHidden: '1' },
-      headers: { [HIDDEN_SALES_HEADER]: token },
+    const res = await bossFetch<T>(path, {
+      ...init,
+      query: { ...(init?.query ?? {}), includeHidden: '1' },
+      headers: { ...((init?.headers as Record<string, string> | undefined) ?? {}), [HIDDEN_SALES_HEADER]: token },
     })
     const locked =
       res.status === 403 &&
@@ -197,7 +200,14 @@ export async function fetchSalesAnalysisRaw(
     if (!locked) return res
     lockHiddenSales()
   }
-  return bossFetch<Record<string, unknown>>('/api/branches/sales-analysis', { query })
+  return bossFetch<T>(path, init)
+}
+
+/** Satış analizi isteği (gizli satış kipi açıksa şifreli kapanışlar dahil). */
+export async function fetchSalesAnalysisRaw(
+  query: Record<string, string>,
+): Promise<BossApiResult<Record<string, unknown>>> {
+  return bossFetchWithHiddenSales<Record<string, unknown>>('/api/branches/sales-analysis', { query })
 }
 
 export async function fetchSalesAnalysisForDay(
