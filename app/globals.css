@@ -107,6 +107,15 @@
   --boss-switch-knob-shadow: 0 1px 3px rgba(16, 24, 40, 0.25);
   --boss-hero-base: #2456E6;
   --boss-hero-shadow: 0 10px 28px color-mix(in srgb, var(--boss-hero-base) 30%, transparent);
+
+  /* Grafik serileri: sırası sabittir (renk körlüğü denetiminden geçen sıra); araya renk eklenmez. */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-rest: #98a2b3;
 }
 
 /*
@@ -165,6 +174,14 @@
   --boss-switch-knob: #F2F4F8;
   --boss-switch-knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   --boss-hero-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.45);
+
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-rest: #667085;
 }
 
 html, body {

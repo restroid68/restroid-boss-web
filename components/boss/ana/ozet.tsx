@@ -45,3 +45,21 @@ export function DayStepper({ className }: { className?: string }) {
     </div>
   )
 }
+
+/**
+ * Pay satırlarını halka grafiğin dilimlerine çevirir. Liste kısaltılmışsa (yüzdeler 100 etmiyorsa)
+ * kalan pay «Diğer» dilimi olarak eklenir; böylece halka bütünü doğru gösterir.
+ */
+export function shareRowSlices(
+  rows: Array<{ key: string; label: string; amount: number; amountLabel: string; share: number }>,
+): Array<{ key: string; label: string; value: number; valueLabel?: string }> {
+  const slices: Array<{ key: string; label: string; value: number; valueLabel?: string }> = rows
+    .filter((r) => r.amount > 0)
+    .map((r) => ({ key: r.key, label: r.label, value: r.amount, valueLabel: r.amountLabel }))
+  const shown = rows.reduce((t, r) => t + (r.amount > 0 ? r.share : 0), 0)
+  const sum = slices.reduce((t, r) => t + r.value, 0)
+  if (shown > 0 && shown <= 97 && sum > 0) {
+    slices.push({ key: '__kalan', label: 'Diğer', value: (sum * (100 - shown)) / shown })
+  }
+  return slices
+}

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Target } from 'lucide-react'
 import { BossMBottomSheet } from '@/components/boss/BossMBottomSheet'
 import { BossMMoneyInput } from '@/components/boss/BossMMoneyInput'
+import { RingProgress } from '@/components/boss/charts'
 import { Card } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import {
@@ -68,25 +69,27 @@ export function SalesTargetCard() {
   return (
     <>
       {p ? (
-        <Card className="mx-4" onClick={openSheet} aria-label="Aylık hedefi düzenle">
-          <div className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2 text-[0.86rem] font-semibold text-foreground">
-              <Target size={16} className="text-primary" aria-hidden />
-              Aylık hedef
-            </span>
-            <span className="text-[0.86rem] font-bold tabular-nums text-foreground">%{p.percent}</span>
-          </div>
-          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-surface-3" aria-hidden>
-            <div
-              className={cn('h-full rounded-full', p.pace === 'behind' ? 'bg-warning' : 'bg-primary')}
-              style={{ width: `${Math.min(100, p.percent)}%` }}
+        <Card className="mx-4 !w-auto" onClick={openSheet} aria-label="Aylık hedefi düzenle">
+          <div className="flex items-center gap-3.5">
+            <RingProgress
+              percent={p.percent}
+              size={76}
+              tone={p.pace === 'behind' ? 'warn' : p.pace === 'reached' ? 'good' : 'primary'}
             />
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 text-[0.86rem] font-semibold text-foreground">
+                <Target size={15} className="text-primary" aria-hidden />
+                Aylık hedef
+              </p>
+              <p className="mt-1 text-[0.8rem] tabular-nums text-ink-soft">
+                {money(p.monthToDate)} / {money(p.target)}
+              </p>
+              <p className="text-[0.74rem] text-muted-foreground">
+                {p.daysLeft > 0 ? `${p.daysLeft} gün kaldı` : 'Ayın son günü'}
+              </p>
+            </div>
           </div>
-          <p className="mt-2 text-[0.8rem] tabular-nums text-ink-soft">
-            {money(p.monthToDate)} / {money(p.target)}
-            {p.daysLeft > 0 ? ` · ${p.daysLeft} gün kaldı` : ' · ayın son günü'}
-          </p>
-          <p className={cn('mt-1 text-[0.78rem] font-medium', paceLine(p).tone)}>{paceLine(p).text}</p>
+          <p className={cn('mt-2.5 text-[0.78rem] font-medium', paceLine(p).tone)}>{paceLine(p).text}</p>
           {p.requiredDaily != null && p.requiredDaily > 0 ? (
             <p className="mt-0.5 text-[0.76rem] text-muted-foreground">
               Hedef için kalan günlerde günlük ortalama {money(p.requiredDaily)} gerekiyor.
@@ -94,7 +97,7 @@ export function SalesTargetCard() {
           ) : null}
         </Card>
       ) : (
-        <Card className="mx-4" onClick={openSheet}>
+        <Card className="mx-4 !w-auto" onClick={openSheet}>
           <div className="flex items-center gap-2.5">
             <Target size={18} className="shrink-0 text-primary" aria-hidden />
             <div className="min-w-0">

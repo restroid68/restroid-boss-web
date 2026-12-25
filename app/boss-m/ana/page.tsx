@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
-import { DayStepper, OZET_CACHE_KEY, ozetDetailHref, toneOf } from '@/components/boss/ana/ozet'
+import { DayStepper, OZET_CACHE_KEY, ozetDetailHref, shareRowSlices, toneOf } from '@/components/boss/ana/ozet'
 import { BossMSkeletonPage } from '@/components/boss/BossMSkeleton'
 import {
   BarList,
@@ -25,7 +25,6 @@ import {
   IconButton,
   ListGroup,
   ListRow,
-  MiniBars,
   Pill,
   SectionTitle,
   Segmented,
@@ -44,6 +43,7 @@ import { emptyOwnerBrief, loadAnaDashboard, type AnaDashboardData, type AnaFinan
 import { liraTR } from '@/lib/boss-money'
 import { bossReportHref } from '@/lib/boss-reports'
 import { cn } from '@/lib/utils'
+import { CHART_COLORS, ColumnChart, Donut, SegmentBar, TrendChart } from '@/components/boss/charts'
 import { AnaPeriodView } from './period-view'
 import { SalesTargetCard } from '@/components/boss/ana/SalesTargetCard'
 import { HiddenSalesBadge, useHiddenSalesPress } from '@/components/boss/ana/HiddenSalesPress'
@@ -196,8 +196,14 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
       ...INSIGHT[a.severity === 'critical' ? 'bad' : a.severity === 'warning' ? 'warn' : 'info'],
     })),
   ]
-  const hourly = d.hourly.map((h) => ({ label: h.hour.slice(0, 2), value: h.sales }))
-  const trendMax = Math.max(1, ...data.revenueTrend.map((p) => p.ciro))
+  const hourly = d.hourly.map((h) => ({ label: h.hour.slice(0, 2), value: h.sales, title: `Saat ${h.hour}` }))
+  const lossParts = d.losses.map((l, i) => ({
+    key: l.kind,
+    label: l.label,
+    value: l.amount,
+    valueLabel: l.amountLabel,
+    color: CHART_COLORS[i],
+  }))
   const channels = data.channelShares.filter((c) => c.amount > 0)
 
   return (
@@ -306,17 +312,21 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
 
       {hourly.some((h) => h.value > 0) ? (
         <Card href={ozetDetailHref('satis')} className="mx-4">
-          <CardHead title="Saatlik satış" hint={d.peakLabel ?? undefined} more />
-          <MiniBars points={hourly} labelEvery={hourly.length > 12 ? 3 : 2} highlight={d.peakHour?.slice(0, 2)} />
+          <CardHead title="Saatlik satış" more />
+          <ColumnChart points={hourly} format={liraTR} labelEvery={hourly.length > 12 ? 3 : 2} peakNote="En yoğun" />
         </Card>
       ) : null}
 
       <Card href={ozetDetailHref('kayip')} className="mx-4">
         <CardHead title="Kayıplar" hint="İptal, ikram ve zayi" right={d.lossTotalLabel} more />
+        <SegmentBar parts={lossParts} legend={false} className="mb-3" />
         <div className="grid grid-cols-3 gap-2">
-          {d.losses.map((l) => (
+          {d.losses.map((l, i) => (
             <div key={l.kind} className={cn('rounded-xl px-2.5 py-2.5', l.amount > 0 ? TONE_SOFT[toneOf(l.tone) === 'neutral' ? 'warn' : toneOf(l.tone)] : 'bg-surface-2')}>
-              <p className="text-[0.7rem] font-medium opacity-80">{l.label}</p>
+              <p className="flex items-center gap-1.5 text-[0.7rem] font-medium opacity-80">
+                {l.amount > 0 ? <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CHART_COLORS[i] }} aria-hidden /> : null}
+                {l.label}
+              </p>
               <p className="mt-0.5 truncate text-right text-[0.98rem] font-bold tabular-nums">{l.amountLabel}</p>
               <p className="text-right text-[0.66rem] opacity-75">{l.count > 0 ? `${l.count} işlem` : 'yok'}</p>
             </div>
@@ -326,8 +336,8 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
 
       {d.payments.length > 0 ? (
         <Card href={ozetDetailHref('odeme')} className="mx-4">
-          <CardHead title="Ödemeler" right={d.paymentsTotalLabel} more />
-          <BarList rows={d.payments.map((p) => ({ key: p.key, label: p.label, valueLabel: p.amountLabel, share: p.share, sub: p.sub }))} max={4} />
+          <CardHead title="Ödemeler" hint="Ödeme türüne göre" more />
+          <Donut slices={shareRowSlices(d.payments)} total={d.paymentsTotalLabel} format={liraTR} />
         </Card>
       ) : null}
 
@@ -340,11 +350,11 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
 
       {channels.length > 0 ? (
         <Card href={ozetDetailHref('kanal')} className="mx-4">
-          <CardHead title="Satış kanalları" more />
-          <BarList
-            rows={channels.map((c) => ({ key: c.key, label: c.label, valueLabel: liraTR(c.amount), share: c.share }))}
-            max={5}
-            tone="good"
+          <CardHead title="Satış kanalları" hint="Kanalların satıştaki payı" more />
+          <Donut
+            slices={channels.map((c) => ({ key: c.key, label: c.label, value: c.amount, valueLabel: liraTR(c.amount) }))}
+            format={liraTR}
+            totalLabel="Net satış"
           />
         </Card>
       ) : null}
@@ -413,10 +423,11 @@ function OzetDayView({ day, isToday }: { day: string; isToday: boolean }) {
       {data.revenueTrend.some((p) => p.ciro > 0) ? (
         <Card href={bossReportHref('orders', 'daily')} className="mx-4">
           <CardHead title="Son günler" hint="Günlük net satış" right={<Pill tone="primary">Rapor</Pill>} more />
-          <MiniBars
+          <TrendChart
             points={data.revenueTrend.map((p) => ({ label: p.day, value: p.ciro }))}
-            height={72}
-            highlight={data.revenueTrend.find((p) => p.ciro === trendMax)?.day}
+            format={liraTR}
+            height={84}
+            average={data.revenueTrend.reduce((t, p) => t + p.ciro, 0) / data.revenueTrend.length}
           />
         </Card>
       ) : null}

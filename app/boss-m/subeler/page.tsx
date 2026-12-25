@@ -6,7 +6,9 @@ import { Store } from 'lucide-react'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossBranchCompareCard } from '@/components/boss/sube/BossBranchCompareCard'
-import { Bone, SectionTitle, Segmented, UpdatedAt } from '@/components/boss/ui'
+import { Donut } from '@/components/boss/charts'
+import { Bone, Card, CardHead, SectionTitle, Segmented, UpdatedAt } from '@/components/boss/ui'
+import { liraTR } from '@/lib/boss-money'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import {
   BOSS_BRANCH_PERIODS,
@@ -100,6 +102,18 @@ export default function BossSubelerPage() {
 
           <section>
             <SectionTitle>{multi ? 'Net satışa göre' : 'Şube'}</SectionTitle>
+            {multi && data.rows.filter((r) => !r.failed && r.netSales > 0).length > 1 ? (
+              <Card className="mx-4 mb-2.5">
+                <CardHead title="Şubelerin satıştaki payı" />
+                <Donut
+                  slices={data.rows
+                    .filter((r) => !r.failed && r.netSales > 0)
+                    .map((r) => ({ key: r.code, label: r.name, value: r.netSales, valueLabel: liraTR(r.netSales) }))}
+                  format={liraTR}
+                  totalLabel="Net satış"
+                />
+              </Card>
+            ) : null}
             <div className="mx-4 flex flex-col gap-2.5">
               {data.rows.map((row, i) => (
                 <BossBranchCompareCard

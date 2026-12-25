@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { BarChart3, Inbox } from 'lucide-react'
-import { DayStepper, OZET_CACHE_KEY, toneOf, type OzetDetailKind } from '@/components/boss/ana/ozet'
+import { DayStepper, OZET_CACHE_KEY, shareRowSlices, toneOf, type OzetDetailKind } from '@/components/boss/ana/ozet'
+import { ColumnChart, Donut } from '@/components/boss/charts'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMPageHeader } from '@/components/boss/BossMPageHeader'
 import { BossMSkeletonCard, BossMSkeletonList } from '@/components/boss/BossMSkeleton'
@@ -14,7 +15,6 @@ import {
   Delta,
   ListGroup,
   ListRow,
-  MiniBars,
   SectionTitle,
   Segmented,
   TONE_TEXT,
@@ -123,12 +123,13 @@ function Detail() {
 
           {d.hourly.some((h) => h.sales > 0) ? (
             <Card className="mx-4">
-              <CardHead title="Saat saat satış" hint={d.peakLabel ?? undefined} />
-              <MiniBars
-                points={d.hourly.map((h) => ({ label: h.hour.slice(0, 2), value: h.sales }))}
+              <CardHead title="Saat saat satış" />
+              <ColumnChart
+                points={d.hourly.map((h) => ({ label: h.hour.slice(0, 2), value: h.sales, title: `Saat ${h.hour}` }))}
+                format={liraTR}
                 height={150}
                 labelEvery={d.hourly.length > 12 ? 2 : 1}
-                highlight={d.peakHour?.slice(0, 2)}
+                peakNote="En yoğun"
               />
             </Card>
           ) : null}
@@ -228,6 +229,9 @@ function Detail() {
           </Card>
           {d.payments.length > 0 ? (
             <Card className="mx-4">
+              <CardHead title="Ödeme türüne göre" />
+              <Donut slices={shareRowSlices(d.payments)} total={d.paymentsTotalLabel} format={liraTR} max={6} size={128} />
+              <div className="my-4 border-t border-border" />
               <BarList rows={d.payments.map((p) => ({ key: p.key, label: p.label, valueLabel: p.amountLabel, share: p.share, sub: p.sub }))} />
             </Card>
           ) : (
@@ -251,11 +255,15 @@ function Detail() {
         <>
           {data.channelShares.some((c) => c.amount > 0) ? (
             <Card className="mx-4">
-              <BarList
-                rows={data.channelShares
+              <CardHead title="Kanalların satıştaki payı" />
+              <Donut
+                slices={data.channelShares
                   .filter((c) => c.amount > 0)
-                  .map((c) => ({ key: c.key, label: c.label, valueLabel: liraTR(c.amount), share: c.share }))}
-                tone="good"
+                  .map((c) => ({ key: c.key, label: c.label, value: c.amount, valueLabel: liraTR(c.amount) }))}
+                format={liraTR}
+                totalLabel="Net satış"
+                max={6}
+                size={128}
               />
             </Card>
           ) : (

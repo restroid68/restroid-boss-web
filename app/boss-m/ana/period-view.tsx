@@ -6,7 +6,8 @@ import { HiddenSalesBadge, useHiddenSalesActive } from '@/components/boss/ana/Hi
 import { DayStepper } from '@/components/boss/ana/ozet'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMSkeletonCard } from '@/components/boss/BossMSkeleton'
-import { Card, CardHead, Delta, ListGroup, ListRow, MiniBars, UpdatedAt } from '@/components/boss/ui'
+import { ColumnChart, TrendChart } from '@/components/boss/charts'
+import { Card, CardHead, Delta, ListGroup, ListRow, UpdatedAt } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { liraTR } from '@/lib/boss-money'
 import { emptyAnaPeriod, loadAnaPeriod, type AnaPeriodData } from '@/lib/boss-ozet-data'
@@ -18,6 +19,34 @@ const MONTHS_SHORT = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 
 function shortDay(ymd: string): string {
   const p = parseBossYmd(ymd)
   return p ? `${p.day} ${MONTHS_SHORT[p.month - 1] ?? ''}`.trim() : ymd
+}
+
+const WEEKDAYS = [
+  { short: 'Pzt', long: 'Pazartesi' },
+  { short: 'Sal', long: 'Salı' },
+  { short: 'Çar', long: 'Çarşamba' },
+  { short: 'Per', long: 'Perşembe' },
+  { short: 'Cum', long: 'Cuma' },
+  { short: 'Cmt', long: 'Cumartesi' },
+  { short: 'Paz', long: 'Pazar' },
+]
+
+/** Haftanın günlerine göre günlük ortalama (satışsız günler de ortalamaya girer). */
+function weekdayAverages(points: Array<{ ymd: string; value: number }>) {
+  const sum = Array<number>(7).fill(0)
+  const count = Array<number>(7).fill(0)
+  for (const p of points) {
+    const d = parseBossYmd(p.ymd)
+    if (!d) continue
+    const idx = (new Date(Date.UTC(d.year, d.month - 1, d.day)).getUTCDay() + 6) % 7
+    sum[idx] += p.value
+    count[idx] += 1
+  }
+  return WEEKDAYS.map((w, i) => ({
+    label: w.short,
+    title: `${w.long} ortalaması`,
+    value: count[i] > 0 ? sum[i] / count[i] : 0,
+  }))
 }
 
 /** Seçili günle biten 7 ya da 30 günlük dönem: toplam, günlük ortalama, önceki eş dönem kıyası, günlük çubuklar. */
@@ -96,11 +125,13 @@ export function AnaPeriodView({ day, days }: { day: string; days: 7 | 30 }) {
           {hasSales && data.points.length > 0 ? (
             <Card className="mx-4">
               <CardHead title="Günlük net satış" hint={range} />
-              <MiniBars
-                points={data.points.map((p) => ({ label: p.label, value: p.value }))}
-                height={days === 7 ? 96 : 110}
+              <TrendChart
+                points={data.points.map((p) => ({ label: p.label, value: p.value, title: formatBossDayLong(p.ymd) }))}
+                format={liraTR}
+                height={days === 7 ? 120 : 132}
                 labelEvery={days === 7 ? 1 : 5}
-                highlight={data.best?.label}
+                average={data.dailyAvg}
+                peakNote="En iyi gün"
               />
             </Card>
           ) : (
@@ -110,6 +141,13 @@ export function AnaPeriodView({ day, days }: { day: string; days: 7 | 30 }) {
               description="Başka bir bitiş günü seçin ya da Gün görünümüne dönün."
             />
           )}
+
+          {hasSales && days === 30 && data.points.length >= 14 ? (
+            <Card className="mx-4">
+              <CardHead title="Haftanın günleri" hint="Günlük ortalama net satış" />
+              <ColumnChart points={weekdayAverages(data.points)} format={liraTR} height={96} peakNote="En güçlü gün" />
+            </Card>
+          ) : null}
 
           <ListGroup className="mx-4">
             <ListRow

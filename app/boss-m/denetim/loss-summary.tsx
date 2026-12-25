@@ -5,7 +5,8 @@ import { BarChart3, Ban, Gift, Percent, Trash2, UserCheck, type LucideIcon } fro
 import { BossMBottomSheet } from '@/components/boss/BossMBottomSheet'
 import { BossMEmptyState } from '@/components/boss/BossMEmptyState'
 import { BossMSkeletonKpiRow, BossMSkeletonList } from '@/components/boss/BossMSkeleton'
-import { Card, ChipRow, ListGroup, ListRow, SectionTitle, UpdatedAt } from '@/components/boss/ui'
+import { SegmentBar } from '@/components/boss/charts'
+import { Card, CardHead, ChipRow, ListGroup, ListRow, SectionTitle, UpdatedAt } from '@/components/boss/ui'
 import { useBossLoad } from '@/hooks/use-boss-load'
 import { liraTR } from '@/lib/boss-money'
 import {
@@ -96,6 +97,21 @@ export function DenetimLossSummary() {
         </p>
         <UpdatedAt at={updatedAt} refreshing={refreshing} />
       </div>
+
+      {grandTotal > 0 ? (
+        <Card className="mx-4">
+          <CardHead title="Kayıp türleri" hint="Türlerin toplam kayıptaki payı" right={money(grandTotal)} />
+          <SegmentBar
+            tall
+            parts={kinds.map((k) => ({
+              key: k.kind,
+              label: k.label,
+              value: data.totals[k.kind].amount,
+              valueLabel: money(data.totals[k.kind].amount),
+            }))}
+          />
+        </Card>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 px-4">
         {kinds.map((k) => {

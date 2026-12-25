@@ -24,6 +24,8 @@ import {
   type SahipMonth,
   type SahipPageData,
 } from '@/lib/boss-page-data'
+import { CHART_COLORS, CHART_REST, SegmentBar, TrendChart } from '@/components/boss/charts'
+import { liraTR } from '@/lib/boss-money'
 import { shareBossText, type BossShareOutcome } from '@/lib/boss-share'
 import { cn } from '@/lib/utils'
 
@@ -158,8 +160,24 @@ export default function BossMSahipRaporPage() {
 
   // Eğilim: en eski solda, en yeni sağda
   const chrono = [...months].reverse()
-  const ciroPoints = chrono.map((r) => ({ key: r.ym, label: shortMonth(r.month), value: r.ciroValue }))
   const karPoints = chrono.map((r) => ({ key: r.ym, label: shortMonth(r.month), value: r.karValue }))
+  const ciroTrend = chrono.map((r) => ({ label: shortMonth(r.month), value: r.ciroValue, title: r.month }))
+
+  // Ciro nereye gitti: yalnız rakamlar tutarlıysa (kâr eksi değil, parçalar ciroyu aşmıyor) çizilir.
+  const split =
+    data && data.ciroValue > 0 && data.karValue >= 0 && data.maliyetValue >= 0 && data.maliyetValue + data.karValue <= data.ciroValue + 0.5
+      ? [
+          { key: 'maliyet', label: 'Maliyet', value: data.maliyetValue, valueLabel: data.maliyet, color: CHART_COLORS[1] },
+          {
+            key: 'gider',
+            label: 'Diğer giderler',
+            value: Math.max(0, data.ciroValue - data.maliyetValue - data.karValue),
+            valueLabel: liraTR(Math.max(0, data.ciroValue - data.maliyetValue - data.karValue)),
+            color: CHART_REST,
+          },
+          { key: 'kar', label: 'Tahmini kâr', value: data.karValue, valueLabel: data.karProxy, color: CHART_COLORS[2] },
+        ]
+      : null
 
   const delta =
     data && data.ciroDeltaPct != null ? `${data.ciroDeltaPct >= 0 ? '+' : '-'}%${fmtPct(data.ciroDeltaPct)}` : null
@@ -253,6 +271,15 @@ export default function BossMSahipRaporPage() {
             </Card>
           </div>
 
+          {split ? (
+            <div className="px-4">
+              <Card>
+                <CardHead title="Ciro nereye gitti" hint="Cironun maliyet, gider ve kâra dağılımı" />
+                <SegmentBar parts={split} tall />
+              </Card>
+            </div>
+          ) : null}
+
           <div className="grid grid-cols-2 gap-2.5 px-4">
             <Stat
               label="Maliyet"
@@ -275,7 +302,13 @@ export default function BossMSahipRaporPage() {
             <div className="flex flex-col gap-2.5 px-4">
               <Card>
                 <CardHead title="Ciro" hint={`Son ${months.length} ay`} />
-                <MonthBars points={ciroPoints} highlight={data.ym} />
+                <TrendChart
+                  points={ciroTrend}
+                  format={liraTR}
+                  height={110}
+                  markIndex={chrono.findIndex((r) => r.ym === data.ym)}
+                  average={ciroTrend.reduce((t, p) => t + p.value, 0) / ciroTrend.length}
+                />
               </Card>
               <Card>
                 <CardHead title="Tahmini kâr" hint={`Son ${months.length} ay`} />
